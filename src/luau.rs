@@ -41,11 +41,13 @@ pub struct V {
     pub num: Option<i128>,
     /// A variable made for this value alone.
     pub owned: bool,
+    /// The parts of a tuple that is written here.
+    pub items: Option<std::rc::Rc<[V]>>,
 }
 
 impl V {
     pub fn new(s: impl Into<String>, prec: u8, eff: Eff) -> V {
-        V { s: s.into(), prec, eff, num: None, owned: false }
+        V { s: s.into(), prec, eff, num: None, owned: false, items: None }
     }
 
     pub fn name(s: impl Into<String>) -> V {
@@ -237,7 +239,7 @@ pub enum Part {
 }
 
 const FILLS: &[&str] = &[
-    "fn", "clone", "nullable", "simple", "ref", "field", "detach", "ptr_eq", "bits", "class",
+    "fn", "clone", "nullable", "simple", "ref", "field", "detach", "ptr_eq", "bits", "class", "reader", "writer", "send", "count",
 ];
 
 pub fn parse_template(text: &str, span: Span) -> Result<Vec<Part>> {

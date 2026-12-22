@@ -74,6 +74,8 @@ pub struct AdtDef {
     pub name: Name,
     pub module: usize,
     pub kind: AdtKind,
+    /// One of Roblox's own types, which Luau already has.
+    pub native: bool,
     pub params: Vec<ParamDef>,
     pub preds: Vec<Pred>,
     pub variants: Vec<Variant>,
@@ -204,7 +206,7 @@ const LANG_TRAITS: &[&str] = &[
     "Copy", "Default", "Clone", "Deref", "DerefMut", "Iterator", "IntoIterator", "PartialEq", "PartialOrd", "Ord", "Display",
     "Debug", "From", "Index", "IndexMut", "Add", "Sub", "Mul", "Div", "Rem", "Neg", "Not", "BitAnd", "BitOr",
     "BitXor", "Shl", "Shr", "AddAssign", "SubAssign", "MulAssign", "DivAssign", "RemAssign", "BitAndAssign",
-    "BitOrAssign", "BitXorAssign", "ShlAssign", "ShrAssign", "Eq", "Hash", "Class", "LowerHex", "UpperHex", "Binary", "Octal",
+    "BitOrAssign", "BitXorAssign", "ShlAssign", "ShrAssign", "Eq", "Hash", "LowerHex", "UpperHex", "Binary", "Octal",
 ];
 
 #[derive(Default)]
@@ -338,7 +340,8 @@ impl Program {
     fn declare(&mut self, module: usize, items: Vec<Item>, pending: &mut Pending) -> Result<()> {
         for item in items {
             self.declare_scopes(module, &item, pending)?;
-            for decl in derive(&item)? {
+            let native = &*self.mods[self.mods[module].root].name == "roblox";
+            for decl in derive(&item, native)? {
                 pending.impls.push((module, decl, item.span));
             }
             let (name, span) = (item.name.clone(), item.span);
@@ -360,7 +363,7 @@ impl Program {
                         ItemKind::Enum(_, all) => all.iter().map(|v| Variant::unit(&v.name, 0)).collect(),
                         _ => Vec::new(),
                     };
-                    self.adts.push(AdtDef { name: name.clone(), module, kind, params, preds, variants, span });
+                    self.adts.push(AdtDef { name: name.clone(), module, kind, native, params, preds, variants, span });
                     self.bind(module, &name, Binding::Adt(id), false, span)?;
                     if matches!(&item.kind, ItemKind::Struct(_, Fields::Unit | Fields::Tuple(_))) {
                         self.bind(module, &name, Binding::Variant(id, 0), true, span)?;

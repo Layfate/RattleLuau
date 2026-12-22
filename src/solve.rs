@@ -332,17 +332,16 @@ impl<'a> Solver<'a> {
                 let all = all.clone();
                 return self.every(&all, tr, depth);
             }
+            // The rest is in the impls for `T: Class` and `T: __Item`.
             Ty::Adt(id, _) if name == "Class" => {
                 return if matches!(prog.adts[*id].kind, AdtKind::Class(_)) { Sel::Given } else { Sel::No };
             }
-            Ty::Adt(id, _) if (copy || clone || name == "PartialEq" || name == "Eq" || name == "Hash" || name == "Debug")
-                && matches!(prog.adts[*id].kind, AdtKind::Class(_)) =>
-            {
-                // Handled by the impls for `T: Class`.
-                if copy {
-                    return Sel::Given;
-                }
+            Ty::Adt(id, _) if name == "__Item" => {
+                return if prog.adts[*id].native && prog.adts[*id].is_units() { Sel::Given } else { Sel::No };
             }
+            Ty::Adt(id, _) if copy && matches!(prog.adts[*id].kind, AdtKind::Class(_)) => return Sel::Given,
+            Ty::Adt(id, _) if copy && prog.adts[*id].native && prog.adts[*id].is_units() => return Sel::Given,
+            _ if name == "Class" || name == "__Item" => return Sel::No,
             _ => {}
         }
         let none = Vec::new();

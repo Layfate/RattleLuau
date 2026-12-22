@@ -401,6 +401,23 @@ impl Parser {
                 self.expect(";")?;
                 Ok((name, ItemKind::Class(parent)))
             }
+            "enumeration" if self.nth_is(1, "!") => {
+                self.bump();
+                self.bump();
+                self.expect("(")?;
+                let name = self.ident()?;
+                self.expect("{")?;
+                let mut all = Vec::new();
+                while !self.eat("}") {
+                    let span = self.span();
+                    let name = self.ident()?;
+                    all.push(VariantDecl { name, fields: Fields::Unit, discriminant: None, is_default: false, span });
+                    self.eat(",");
+                }
+                self.expect(")")?;
+                self.expect(";")?;
+                Ok((name, ItemKind::Enum(Generics::default(), all)))
+            }
             "macro_rules" => Err(Diag::new(span, "RattleLuau doesn't support `macro_rules!` yet")
                 .help("write a function, or repeat the code")),
             "unsafe" => Err(Diag::new(span, "RattleLuau doesn't support `unsafe` code")

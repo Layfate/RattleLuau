@@ -23,12 +23,20 @@ pub enum Target {
     Same,
 }
 
-struct Func {
-    name: String,
+/// Where a function goes in the script.
+#[derive(Clone, Copy, PartialEq)]
+pub enum Section {
+    Library,
+    Data,
+    Own,
+}
+
+pub struct Func {
+    pub name: String,
     /// A function on a table, as `Player.heal`, needs no declaration.
-    is_local: bool,
-    text: String,
-    is_library: bool,
+    pub is_local: bool,
+    pub text: String,
+    pub part: Section,
 }
 
 #[derive(Default)]
@@ -41,7 +49,7 @@ pub struct Emitter<'a> {
     open: HashSet<String>,
     /// Functions whose name was used before they were written.
     early: HashSet<String>,
-    funcs: Vec<Func>,
+    pub funcs: Vec<Func>,
     texts: HashMap<(String, String), String>,
     taken: HashSet<String>,
     tables: Vec<(String, String)>,
@@ -62,6 +70,13 @@ pub struct Emitter<'a> {
     /// Every function that was called, for the tests of the library.
     pub reached: HashSet<usize>,
     item_names: HashSet<String>,
+    /// Functions that check values from outside, and that make them ready to send.
+    pub readers: HashMap<Ty, String>,
+    pub writers: HashMap<Ty, String>,
+    /// Roblox's services that the script uses, by class.
+    pub services: Vec<(String, String)>,
+    /// Calls that fail on the server.
+    pub client_calls: Vec<(Span, String)>,
 }
 
 /// The `luau!` templates that are a function's whole body.
@@ -75,13 +90,12 @@ pub fn template_of(decl: &FnDecl) -> Option<Vec<String>> {
                 _ => return None,
             },
             ExprKind::Macro(name, args) if &**name == "luau" => {
-                return args
-                    .iter()
-                    .map(|a| match &*a.expr.kind {
-                        ExprKind::Lit(AstLit::Str(s)) => Some(s.to_string()),
-                        _ => None,
-                    })
-                    .collect();
+                // A value after the text is for the real crate.
+                let texts = args.iter().map_while(|a| match &*a.expr.kind {
+                    ExprKind::Lit(AstLit::Str(s)) => Some(s.to_string()),
+                    _ => None,
+                });
+                return Some(texts.collect());
             }
             _ => return None,
         }
@@ -92,7 +106,7 @@ impl<'a> Emitter<'a> {
     pub fn new(prog: &'a Program) -> Emitter<'a> {
         let mut e = Emitter { program: Some(prog), ..Emitter::default() };
         let std = prog.root("std");
-        let user = |m: usize| prog.mods[m].root != std;
+        let user = |m: usize| prog.mods[m].root != std && &*prog.mods[prog.mods[m].root].name != "roblox";
         e.item_names.extend(prog.fns.iter().filter(|f| user(f.module)).map(|f| f.decl.name.to_string()));
         e.item_names.extend(prog.adts.iter().filter(|a| user(a.module)).map(|a| a.name.to_string()));
         e.item_names.extend(prog.mods.iter().filter(|m| user(m.root)).map(|m| m.name.to_string()));
@@ -265,7 +279,8 @@ impl<'a> Emitter<'a> {
     /// A library type that Luau has no table of ours for, such as `String` or `Vector3`.
     fn is_handle(&self, id: usize) -> bool {
         let def = &self.prog().adts[id];
-        matches!(def.kind, AdtKind::Class(_))
+        def.native
+            || matches!(def.kind, AdtKind::Class(_))
             || (def.kind == AdtKind::Struct && def.variants[0].ctor == Ctor::Unit && self.is_library(def.module))
     }
 
@@ -400,11 +415,22 @@ impl<'a> Emitter<'a> {
         let def = &self.prog().adts[adt];
         let v = &def.variants[variant];
         if v.ctor != Ctor::Named {
-            return None;
+            // A list part and named keys in one table wouldn't get through a remote.
+            return (def.kind == AdtKind::Enum).then(|| format!("_{field}"));
         }
         let name = v.fields[field].0.to_string();
+        if def.native {
+            return Some(pascal(&name));
+        }
         let clash = is_keyword(&name) || (def.kind == AdtKind::Enum && name == "tag");
         Some(if clash { name + "_" } else { name })
+    }
+
+    /// A variant without fields, as Luau text.
+    pub fn unit_text(&self, adt: usize, variant: usize) -> String {
+        let def = &self.prog().adts[adt];
+        let name = &def.variants[variant].name;
+        if def.native { format!("Enum.{}.{name}", def.name) } else { quote(name) }
     }
 
     /// The type for a signature, for people and for Studio's checks.
@@ -451,19 +477,25 @@ impl<'a> Emitter<'a> {
                     return "string".into();
                 }
                 let def = &prog.adts[*id];
+                if def.native {
+                    return match &*def.name {
+                        "Variant" => "any".into(),
+                        "Dictionary" => "{ [string]: any }".into(),
+                        "Signal" => "RBXScriptSignal".into(),
+                        "Connection" => "RBXScriptConnection".into(),
+                        "Thread" => "thread".into(),
+                        "ReceiptInfo" => "{ [string]: any }".into(),
+                        name if def.is_units() => format!("Enum.{name}"),
+                        name => name.into(),
+                    };
+                }
                 if self.is_library(def.module) {
-                    let named = prog.has_crate("roblox") && prog.mods[def.module].root == prog.root("roblox");
-                    let plain = named && self.is_handle(*id) && !def.name.starts_with("__") && &*def.name != "Variant";
-                    return if plain && !self.is_event(&def.name) { def.name.to_string() } else { "any".into() };
+                    return "any".into();
                 }
                 self.adt_ty(ty, *id, args)
             }
             _ => "any".into(),
         }
-    }
-
-    fn is_event(&self, name: &str) -> bool {
-        name.starts_with("Event") || name.starts_with("Enum")
     }
 
     fn list_ty(&mut self, of: &Ty) -> String {
@@ -627,7 +659,7 @@ impl<'a> Emitter<'a> {
     }
 
     /// A short word for a type, to build names from.
-    fn type_word(&self, ty: &Ty) -> String {
+    pub fn type_word(&self, ty: &Ty) -> String {
         match ty {
             Ty::Adt(id, args) => {
                 let name = self.prog().adts[*id].name.to_string();
@@ -693,7 +725,7 @@ impl<'a> Emitter<'a> {
         self.open.remove(&name);
         self.depth -= 1;
         let text = text?;
-        let is_library = self.is_library(def.module);
+        let part = if self.is_library(def.module) { Section::Library } else { Section::Own };
         let is_local = !name.contains('.');
         // Another version may have come out the same.
         let anonymous = text.replacen(&name, "\0", 1);
@@ -707,11 +739,11 @@ impl<'a> Emitter<'a> {
             }
             self.texts.insert((base, anonymous), name.clone());
         }
-        self.funcs.push(Func { name: name.clone(), is_local, text, is_library });
+        self.funcs.push(Func { name: name.clone(), is_local, text, part });
         Ok(name)
     }
 
-    fn unique_fn(&mut self, base: &str) -> String {
+    pub fn unique_fn(&mut self, base: &str) -> String {
         let mut name = base.to_string();
         let mut n = 1;
         while self.taken.contains(&name) || self.members.contains(&name) {
@@ -739,7 +771,7 @@ impl<'a> Emitter<'a> {
         self.taken.contains(name) || self.item_names.contains(name) || name.contains("__")
     }
 
-    fn table(&mut self, key: &str, base: &str) -> String {
+    pub fn table(&mut self, key: &str, base: &str) -> String {
         if let Some((_, name)) = self.tables.iter().find(|(k, _)| k == key) {
             return name.clone();
         }
@@ -914,7 +946,12 @@ impl<'a> Emitter<'a> {
         }
         let name = self.unique_global(&def.name);
         let is_simple = lines.is_empty() && value.eff == Eff::Const && value.s.len() < 200 && !value.s.contains('\n');
-        if is_simple {
+        // Such as `Vector3.new(0, 5, 0)`: it needs nothing that comes later.
+        let early = lines.is_empty()
+            && value.eff <= Eff::Read
+            && matches!(&ty, Ty::Adt(id, _) if prog.adts[*id].native)
+            && !self.late_consts.iter().any(|(n, _)| value.s.contains(&**n));
+        if is_simple || early {
             self.const_lines.push(format!("local {name} = {}\n", value.s));
         } else if lines.is_empty() {
             self.late_consts.push((name.clone(), format!("{name} = {}\n", value.s)));
@@ -933,6 +970,14 @@ impl<'a> Emitter<'a> {
     /// Puts the script together. `run` is what it ends with.
     pub fn finish(self, header: &str, run: &str) -> String {
         let mut code = String::new();
+        let mut services = self.services.clone();
+        services.sort();
+        for (class, name) in &services {
+            code.push_str(&format!("local {name} = game:GetService({})\n", quote(class)));
+        }
+        if !services.is_empty() {
+            code.push('\n');
+        }
         for line in &self.const_lines {
             code.push_str(line);
         }
@@ -947,7 +992,7 @@ impl<'a> Emitter<'a> {
         if !types.is_empty() {
             types.push('\n');
         }
-        let (library, own): (Vec<&Func>, Vec<&Func>) = self.funcs.iter().partition(|f| f.is_library);
+        let of = |part: Section| self.funcs.iter().filter(|f| f.part == part).collect::<Vec<_>>();
         let mut out = String::new();
         let late: Vec<&str> = self.late_consts.iter().map(|(n, _)| &**n).collect();
         let mut tables: Vec<String> = Vec::new();
@@ -973,7 +1018,11 @@ impl<'a> Emitter<'a> {
         if !early.is_empty() {
             code.push_str(&format!("local {}\n\n", early.join(", ")));
         }
-        for (title, funcs) in [("-- From Rust's standard library\n\n", library), ("", own)] {
+        for (title, funcs) in [
+            ("-- From Rust's standard library\n\n", of(Section::Library)),
+            ("-- Values from outside this script, and to it\n\n", of(Section::Data)),
+            ("", of(Section::Own)),
+        ] {
             if !funcs.is_empty() {
                 code.push_str(title);
             }
@@ -1029,6 +1078,12 @@ fn type_depth(ty: &Ty) -> usize {
         t.clone()
     });
     most + 1
+}
+
+/// Roblox's way to write a name: `look_vector` is `LookVector`.
+fn pascal(name: &str) -> String {
+    let word = |w: &str| w[..1].to_uppercase() + &w[1..];
+    name.split('_').map(word).collect()
 }
 
 /// A name that Luau takes.

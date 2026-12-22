@@ -1,14 +1,18 @@
 #![allow(dead_code)]
-mod ast; mod body; mod check; mod check_pat; mod derive; mod emit; mod exhaust; mod format; mod hir; mod lexer; mod library; mod luau; mod parser; mod program; mod runtime; mod solve; mod span; mod types;
+mod ast; mod body; mod check; mod check_pat; mod data; mod derive; mod emit; mod exhaust; mod format; mod hir; mod lexer; mod library; mod luau; mod parser; mod program; mod runtime; mod solve; mod span; mod types;
 use span::Diag;
 fn run(file: &str, text: &str) -> Result<String, String> {
     let mut p = program::Program::default();
     let show = |p: &program::Program, d: Diag| p.sources.render(&d);
     let std = library::parse(&mut p, "std.rs", library::STD).map_err(|d| show(&p, d))?;
     p.add_crate("std", std).map_err(|d| show(&p, d))?;
+    if text.contains("roblox") || file == "--lib" {
+        let items = library::parse(&mut p, "roblox.rs", &library::roblox()).map_err(|d| show(&p, d))?;
+        p.add_crate("roblox", items).map_err(|d| show(&p, d))?;
+    }
     if file == "--lib" {
         let mut e = emit::Emitter::new(&p);
-        let errors = e.check_crate(p.root("std"));
+        let mut errors = e.check_crate(p.root("std")); errors.extend(e.check_crate(p.root("roblox")));
         return Err(format!("{}\n{} errors", errors.iter().take(25).map(|d| p.sources.render(d)).collect::<Vec<_>>().join("\n"), errors.len()));
     }
     if file == "--names" {

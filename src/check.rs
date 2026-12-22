@@ -489,6 +489,11 @@ impl<'a> Checker<'a> {
                 }
                 Ok(())
             }
+            Kind::Field(base, _) if matches!(self.s.shallow(&base.ty), Ty::Adt(id, _) if self.prog.adts[id].native) => {
+                let name = self.show(&base.ty);
+                Err(Diag::new(span, format!("a part of a `{name}` can't be changed in place"))
+                    .help(format!("make a new one with `{name}::new(..)`, or use `+` and `*`")))
+            }
             Kind::Field(base, _) | Kind::Index(base, _) => self.make_mut(base),
             Kind::Retype(base) => {
                 if self.prog.is_adt(&self.s.shallow(&base.ty), "Rc") {
@@ -1711,7 +1716,7 @@ impl<'a> Checker<'a> {
         let e = self.expr(of, matches!(to, Ty::Int(_)).then_some(&to))?;
         self.settle()?;
         let from = self.s.shallow(&e.ty);
-        let units = matches!(&from, Ty::Adt(id, _) if self.prog.adts[*id].is_units());
+        let units = matches!(&from, Ty::Adt(id, _) if self.prog.adts[*id].is_units() && !self.prog.adts[*id].native);
         let ok = match &to {
             Ty::Int(_) => self.s.is_number(&from) || matches!(from, Ty::Bool | Ty::Char) || units,
             Ty::F32 | Ty::F64 => self.s.is_number(&from),
@@ -1780,6 +1785,11 @@ impl<'a> Checker<'a> {
             self.s.unify(&ty, want);
         }
         let types = self.ctor_types(adt, variant, &targs);
+        if self.prog.adts[adt].native {
+            let name = &self.prog.adts[adt].name;
+            return Err(Diag::new(span, format!("a `{name}` can't be written as a struct"))
+                .help(format!("use `{name}::new(..)`, or another of its functions")));
+        }
         let def = &self.prog.adts[adt].variants[variant];
         let mut out: Vec<(usize, Expr)> = Vec::new();
         for (name, value, at) in fields {

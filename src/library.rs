@@ -7,6 +7,16 @@ use crate::types::IntTy;
 
 pub const STD: &str = include_str!("../lib/std.rs");
 
+const ROBLOX: [&str; 3] = [
+    include_str!("../lib/roblox.rs"),
+    include_str!("../lib/roblox_own.rs"),
+    include_str!("../lib/roblox_api.rs"),
+];
+
+pub fn roblox() -> String {
+    ROBLOX.concat()
+}
+
 /// Repeats each part between `//@each T: a b` and `//@end`, once for each type.
 pub fn expand(text: &str) -> String {
     let mut out = String::with_capacity(text.len() * 3);

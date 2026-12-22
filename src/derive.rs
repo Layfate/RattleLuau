@@ -6,7 +6,7 @@ use crate::span::{Diag, Result, Span};
 use std::fmt::Write;
 
 /// The impls that an item's derives ask for.
-pub fn derive(item: &Item) -> Result<Vec<ImplDecl>> {
+pub fn derive(item: &Item, native: bool) -> Result<Vec<ImplDecl>> {
     let traits: Vec<(Name, Span)> = item
         .attrs
         .iter()
@@ -30,7 +30,7 @@ pub fn derive(item: &Item) -> Result<Vec<ImplDecl>> {
         ItemKind::Enum(generics, variants) => (generics, variants.clone(), true),
         _ => return Err(Diag::new(traits[0].1, "only a struct or an enum can derive")),
     };
-    let shape = Shape { name: &item.name, variants: &variants, is_enum };
+    let shape = Shape { name: &item.name, variants: &variants, is_enum, native };
     let mut out = Vec::new();
     for (name, span) in traits {
         let (path, text) = match &*name {
@@ -77,6 +77,8 @@ struct Shape<'a> {
     name: &'a str,
     variants: &'a [VariantDecl],
     is_enum: bool,
+    /// A value that Luau has a type for, such as `Vector3`.
+    native: bool,
 }
 
 fn fields(v: &VariantDecl) -> Vec<String> {
@@ -106,7 +108,7 @@ impl Shape<'_> {
     }
 
     fn clone_text(&self) -> String {
-        if self.units() {
+        if self.units() || self.native {
             return "fn clone(&self) -> Self { luau!(\"$self\") }".into();
         }
         let mut arms = String::new();
@@ -119,7 +121,7 @@ impl Shape<'_> {
     }
 
     fn eq_text(&self) -> String {
-        if self.units() {
+        if self.units() || self.native {
             return "fn eq(&self, other: &Self) -> bool { luau!(\"$self == $other\") }".into();
         }
         let mut arms = String::new();
@@ -206,6 +208,9 @@ impl Shape<'_> {
 
     fn debug_text(&self) -> String {
         let head = "fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result";
+        if self.native {
+            return format!("{head} {{ luau!(\"rt.write($f, tostring($self))\") }}");
+        }
         if self.units() {
             return format!("{head} {{ f.write_str(std::__rt::name(self)) }}");
         }

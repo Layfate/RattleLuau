@@ -107,6 +107,13 @@ fn integer(name: &str) -> Option<String> {
         let above = format!("\tif {hi_test} then\n\t\tinexact()\n\tend\n");
         if what == "subtract" { below } else { above }
     };
+    if op == "read" {
+        return Some(format!(
+            "function rt.read_{0}(x)\n\tif type(x) ~= \"number\" or x % 1 ~= 0 or {lo_test} or {hi_test} then\n\t\t\
+             rt.bad(x, \"a whole number that fits `{0}`\")\n\tend\n\treturn x\nend\n",
+            ty.name()
+        ));
+    }
     let binary = |value: &str, what: &str| {
         format!("function {name}(a, b)\n\tlocal x = {value}\n{}\treturn x\nend\n", checks(what))
     };
@@ -152,6 +159,14 @@ mod tests {
         assert!(text.contains("local function fail("));
         assert!(!text.contains("rt.sort_by"));
         assert_eq!(select("print(1)"), "");
+    }
+
+    #[test]
+    fn no_two_helpers_share_a_name() {
+        let mut names: Vec<String> = helpers().into_iter().flat_map(|h| h.names).collect();
+        names.sort();
+        let twice: Vec<_> = names.windows(2).filter(|w| w[0] == w[1]).collect();
+        assert!(twice.is_empty(), "{twice:?}");
     }
 
     #[test]

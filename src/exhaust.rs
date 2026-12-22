@@ -140,7 +140,11 @@ impl Cx<'_> {
             Ty::Bool => vec![C::Bool(false), C::Bool(true)],
             Ty::Tuple(_) | Ty::Ref(..) => vec![C::Only],
             Ty::Adt(id, _) => match self.solver.prog.adts[*id].kind {
-                AdtKind::Enum => (0..self.solver.prog.adts[*id].variants.len()).map(C::Variant).collect(),
+                AdtKind::Enum => {
+                    let def = &self.solver.prog.adts[*id];
+                    // Roblox adds items to its enums.
+                    (0..def.variants.len()).map(C::Variant).chain(def.native.then_some(C::Other)).collect()
+                }
                 _ => vec![C::Only],
             },
             Ty::Int(t) => {

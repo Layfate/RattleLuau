@@ -6,6 +6,7 @@
 
 use crate::ast::BinOp;
 use crate::check::is_place;
+use crate::data::{self, To};
 use crate::emit::*;
 use crate::hir::*;
 use crate::luau::*;
@@ -149,6 +150,73 @@ struct Facts {
     assigned: Vec<bool>,
     /// A `&mut` that stands for a place, and the variable that this place is.
     stands: Vec<Option<Option<LocalId>>>,
+    /// The `move` closure that alone uses a variable, which then needs no copy for it.
+    only_in: Vec<Option<Span>>,
+}
+
+/// What can run code more than once, or later: a loop, or a closure with its body's place.
+#[derive(Clone, Copy, PartialEq)]
+enum Frame {
+    Loop,
+    Closure(Span, bool),
+}
+
+/// Finds the variables that only one closure uses, which is made once for each.
+struct Owners {
+    frames: Vec<Frame>,
+    /// How many frames were around each variable's `let`.
+    level: Vec<Option<usize>>,
+    found: Vec<Option<Span>>,
+    shared: Vec<bool>,
+}
+
+impl Owners {
+    fn find(body: &Body) -> Vec<Option<Span>> {
+        let n = body.locals.len();
+        let mut o = Owners { frames: Vec::new(), level: vec![None; n], found: vec![None; n], shared: vec![false; n] };
+        body.params.iter().for_each(|p| o.declare(p));
+        o.visit(&mut body.value.clone());
+        o.found.into_iter().zip(o.shared).map(|(f, shared)| f.filter(|_| !shared)).collect()
+    }
+
+    fn declare(&mut self, p: &Pat) {
+        let mut all = Vec::new();
+        binds_in(p, &mut all);
+        for id in all {
+            self.level[id] = Some(self.frames.len());
+        }
+    }
+
+    fn visit(&mut self, e: &mut Expr) {
+        let frame = match &mut *e.kind {
+            Kind::Local(id) => {
+                let at = self.level[*id].and_then(|level| self.frames.get(level));
+                match at {
+                    Some(Frame::Closure(span, true)) if self.found[*id].is_none_or(|f| f == *span) => {
+                        self.found[*id] = Some(*span);
+                    }
+                    _ => self.shared[*id] = true,
+                }
+                None
+            }
+            Kind::Block(stmts, ..) => {
+                for stmt in stmts.iter() {
+                    if let Stmt::Let(p, ..) = stmt {
+                        self.declare(p);
+                    }
+                }
+                None
+            }
+            Kind::Loop(..) | Kind::While(..) | Kind::For { .. } => Some(Frame::Loop),
+            Kind::Closure { body, is_move, .. } => Some(Frame::Closure(body.span, *is_move)),
+            _ => None,
+        };
+        self.frames.extend(frame);
+        e.children_mut(&mut |c| self.visit(c));
+        if frame.is_some() {
+            self.frames.pop();
+        }
+    }
 }
 
 /// Marks a variable's line that can go if nothing uses the variable.
@@ -452,7 +520,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
     pub fn new(e: &'e mut Emitter<'a>, body: &mut Body) -> Result<FnCx<'e, 'a>> {
         let n = body.locals.len();
         let mut facts =
-            Facts { uses: vec![0; n], boxed: vec![false; n], assigned: vec![false; n], stands: vec![None; n] };
+            Facts { uses: vec![0; n], boxed: vec![false; n], assigned: vec![false; n], stands: vec![None; n], only_in: Owners::find(body) };
         facts.scan(&body.value, e, &body.locals)?;
         Ok(FnCx {
             e,
@@ -1030,7 +1098,10 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 self.make(*adt, *variant, made, &e.ty)
             }
             Kind::Tuple(all) if all.is_empty() => V::nil(),
-            Kind::Tuple(all) => table(&self.values(all)?),
+            Kind::Tuple(all) => {
+                let all = self.values(all)?;
+                V { items: Some(all.clone().into()), ..table(&all) }
+            }
             Kind::Array(all) => {
                 let values = self.values(all)?;
                 let slots: Vec<V> = values.into_iter().zip(all).map(|(v, e)| self.slotted(v, &e.ty)).collect();
@@ -1114,14 +1185,14 @@ impl<'e, 'a> FnCx<'e, 'a> {
             };
         }
         if def.is_units() {
-            return V::literal(quote(&v.name));
+            return V::literal(self.e.unit_text(adt, variant));
         }
         let eff = fields.iter().map(|(_, v)| v.eff).max().unwrap_or(Eff::Const).max(Eff::Read);
         let mut parts = Vec::new();
         if def.kind == AdtKind::Enum {
             parts.push(format!("tag = {}", quote(&v.name)));
         }
-        if v.ctor == Ctor::Tuple {
+        if v.ctor == Ctor::Tuple && def.kind == AdtKind::Struct {
             // Trailing `nil`s are the same as nothing.
             let mut all: Vec<String> = fields.into_iter().map(|(_, v)| v.s).collect();
             while all.last().is_some_and(|v| v == "nil") {
@@ -1391,6 +1462,9 @@ impl<'e, 'a> FnCx<'e, 'a> {
             if !changes || matches!(&self.how[id], How::At(p) if matches!(p.base, Base::Ref(_))) {
                 continue;
             }
+            if self.facts.only_in[id] == Some(body.span) && matches!(self.how[id], How::Var(_) | How::Boxed(_)) {
+                continue;
+            }
             let place = self.local_place(id);
             let mut v = self.read_place(&place, &ty)?;
             if self.e.needs_copy(&ty) {
@@ -1467,16 +1541,16 @@ impl<'e, 'a> FnCx<'e, 'a> {
         if from.args[0] == from.args[1] {
             self.push(format!("return {}", v.s));
         } else {
-            let error = V::new(format!("{}[1]", v.at(prec::PATH)), prec::PATH, Eff::Read);
+            let error = V::new(format!("{}._0", v.at(prec::PATH)), prec::PATH, Eff::Read);
             let error = self.call_with(from, vec![error], &from.args[0], true, span)?;
-            self.push(format!("return {{ tag = \"Err\", {} }}", error.s));
+            self.push(format!("return {{ tag = \"Err\", _0 = {} }}", error.s));
         }
         self.indent -= 1;
         self.push("end");
         if args[0].is_unit() {
             return Ok(V::nil());
         }
-        Ok(V::new(format!("{}[1]", v.at(prec::PATH)), prec::PATH, Eff::Read))
+        Ok(V::new(format!("{}._0", v.at(prec::PATH)), prec::PATH, Eff::Read))
     }
 
     // Text
@@ -1578,6 +1652,14 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 ("Display" | "Debug", Ty::Int(_) | Ty::Bool, _) => return Ok((v.clone(), false)),
                 ("Debug", Ty::Char, None) => return Ok((call(format!("rt.quote({}, \"'\")", v.s)), true)),
                 ("Debug", _, None) if text => return Ok((call(format!("rt.quote({}, '\"')", v.s)), true)),
+                ("Display" | "Debug", Ty::Adt(id, _), None) if prog.adts[*id].native && prog.adts[*id].is_units() => {
+                    return Ok((call(format!("{}.Name", v.at(prec::PATH))), true));
+                }
+                ("Display" | "Debug", Ty::Adt(id, _), None)
+                    if prog.adts[*id].native || matches!(prog.adts[*id].kind, AdtKind::Class(_)) =>
+                {
+                    return Ok((v.clone(), false));
+                }
                 ("Display", Ty::F64, None) => return Ok((call(format!("rt.float({})", v.s)), true)),
                 ("Display", Ty::F32, None) => return Ok((call(format!("rt.float({}, false, {single})", v.s)), true)),
                 ("Debug", Ty::F64, None) => return Ok((call(format!("rt.float({}, true)", v.s)), true)),
@@ -1657,6 +1739,18 @@ impl<'e, 'a> FnCx<'e, 'a> {
         }
     }
 
+    /// Whether values of the type can't be changed by anything.
+    fn is_fixed(&self, ty: &Ty) -> bool {
+        match ty {
+            Ty::Int(_) | Ty::F32 | Ty::F64 | Ty::Bool | Ty::Char | Ty::Str => true,
+            Ty::Adt(id, _) => {
+                let def = &self.e.prog().adts[*id];
+                def.native && (def.is_units() || data::is_fixed(&def.name)) || self.e.prog().is_adt(ty, "String")
+            }
+            _ => false,
+        }
+    }
+
     /// The generic parameters that a template can name.
     fn template_scope(&mut self, g: &FnRef) -> Result<Vec<(String, Ty)>> {
         let prog = self.e.prog();
@@ -1689,6 +1783,16 @@ impl<'e, 'a> FnCx<'e, 'a> {
     }
 
     fn expand(&mut self, g: &FnRef, text: &str, mut all: Vec<V>, ty: &Ty, used: bool, span: Span) -> Result<V> {
+        if let Some(class) = text.strip_prefix("@service ") {
+            return Ok(V::name(self.e.service(class)));
+        }
+        let text = match text.strip_prefix("@client ") {
+            Some(text) => {
+                self.e.client_only(g, span);
+                text
+            }
+            None => text,
+        };
         let (text, slot) = match text.strip_prefix("@slot ") {
             Some(text) => (text, true),
             None => (text, false),
@@ -1763,6 +1867,8 @@ impl<'e, 'a> FnCx<'e, 'a> {
             let prog = self.e.prog();
             prog.mods[prog.fns[g.id].module].root == prog.root("std")
         };
+        // Roblox's own values, such as `Vector3`, never change.
+        let makes_value = matches!(ty, Ty::Adt(..)) && self.is_fixed(ty) && inputs.iter().all(|t| self.is_fixed(t.strip_refs()));
         let most = order.iter().map(|i| all[*i].eff).max().unwrap_or(Eff::Const);
         let calm = |t: &Ty| {
             !t.any(&mut |t| matches!(t, Ty::Ref(true, _) | Ty::Fn(..)) || self.e.prog().is_adt(t, "Iter"))
@@ -1771,6 +1877,8 @@ impl<'e, 'a> FnCx<'e, 'a> {
             Eff::Effect
         } else if is_pure(&plain) {
             most.max(if plain.contains(['.', '[', '#', '{']) { Eff::Read } else { Eff::Const })
+        } else if makes_value {
+            most.max(Eff::Read)
         } else if in_std && inputs.iter().all(calm) {
             most.max(Eff::Fail)
         } else {
@@ -1848,6 +1956,9 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 }
                 Part::Fill(name, args) => {
                     let text = self.fill_one(name, args, names, all, inputs, &find, ret, span)?;
+                    if text.is_empty() {
+                        out.truncate(out.trim_end_matches(", ").len());
+                    }
                     out.push_str(&text);
                 }
             }
@@ -1922,6 +2033,50 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 match &ty {
                     Ty::Adt(id, _) if matches!(prog.adts[*id].kind, AdtKind::Class(_)) => quote(&prog.adts[*id].name),
                     _ => bail!(span, "`{}` isn't a Roblox class", prog.show(&ty)),
+                }
+            }
+            "reader" => {
+                let (ty, to) = (find(&args[0])?, To::parse(&args[1]).ok_or_else(bad)?);
+                self.e.check_data(&ty, to, span)?;
+                if to != To::Remote && self.e.is_nullable(&ty) && !matches!(&ty, Ty::Adt(id, _) if prog.adts[*id].native) {
+                    return Err(Diag::new(span, format!("`{}` can't be told from a missing value", prog.show(&ty)))
+                        .help("ask for the type inside: the call gives `None` if there is nothing"));
+                }
+                self.e.reader(&ty)?
+            }
+            // How many arguments a tuple goes as.
+            "count" => match find(&args[0])? {
+                Ty::Tuple(all) if !all.is_empty() => all.len().to_string(),
+                _ => "nil".into(),
+            },
+            "writer" => {
+                let (ty, to) = (find(&args[0])?, To::parse(&args[1]).ok_or_else(bad)?);
+                self.e.check_data(&ty, to, span)?;
+                self.e.writer(&ty)?.unwrap_or_else(|| "nil".into())
+            }
+            "send" => {
+                let (v, _) = value(&args[0]).ok_or_else(bad)?;
+                let (ty, to) = (find(&args[1])?, To::parse(&args[2]).ok_or_else(bad)?);
+                self.e.check_data(&ty, to, span)?;
+                match (&ty, to) {
+                    (Ty::Tuple(all), To::Remote) => {
+                        let writers = all.iter().map(|t| self.e.writer(t)).collect::<Result<Vec<_>>>()?;
+                        let parts: Vec<String> = match &v.items {
+                            Some(items) if table(items).s == v.s => items.iter().map(|v| v.s.clone()).collect(),
+                            _ if all.is_empty() => Vec::new(),
+                            _ if v.repeats() => (1..=all.len()).map(|i| format!("{}[{i}]", v.at(prec::PATH))).collect(),
+                            _ => {
+                                let whole = self.e.writer(&ty)?.map_or(v.s.clone(), |w| format!("{w}({})", v.s));
+                                return Ok(format!("table.unpack({whole}, 1, {})", all.len()));
+                            }
+                        };
+                        let write = |(text, w): (String, Option<String>)| w.map_or(text.clone(), |w| format!("{w}({text})"));
+                        parts.into_iter().zip(writers).map(write).collect::<Vec<_>>().join(", ")
+                    }
+                    _ => match self.e.writer(&ty)? {
+                        Some(write) => format!("{write}({})", v.s),
+                        None => v.at(prec::OR),
+                    },
                 }
             }
             _ => return Err(bad()),
@@ -2735,7 +2890,11 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 let prog = self.e.prog();
                 let def = &prog.adts[*adt];
                 let v = self.read_place(place, &pat.ty)?;
-                let name = quote(&def.variants[*variant].name);
+                let name = if def.is_units() {
+                    self.e.unit_text(*adt, *variant)
+                } else {
+                    quote(&def.variants[*variant].name)
+                };
                 if *adt == prog.adt("Option") {
                     let test = if *variant == 0 { "==" } else { "~=" };
                     // The place's own value says whether it is `nil`, whatever is in it.

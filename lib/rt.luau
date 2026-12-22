@@ -1640,3 +1640,274 @@ function rt.debug_finish(d)
 	end
 	return rt.write(d.f, if d.list then d.close else "")
 end
+
+-- Values from outside the script
+
+-- Where the value that is being read sits, as in `items.2.name`.
+local path = {}
+
+function rt.bad(x, what)
+	local at = if #path > 0 then `{table.concat(path, ".")}: ` else ""
+	error(`{at}expected {what}, got {if x == nil then "nothing" else typeof(x)}`, 0)
+end
+
+function rt.part(x, key, read)
+	table.insert(path, if type(key) == "number" then tostring(key - 1) else key)
+	local value = read(x[key])
+	table.remove(path)
+	return value
+end
+
+-- `true` and the value, or `false` and what is wrong with it.
+local function try_read(read, x)
+	table.clear(path)
+	return pcall(read, x)
+end
+
+function rt.read_any(x)
+	return x
+end
+
+function rt.read_nothing()
+	return nil
+end
+
+function rt.read_typeof(x, name)
+	if typeof(x) ~= name then
+		rt.bad(x, `a {name}`)
+	end
+	return x
+end
+
+function rt.read_table(x)
+	return rt.read_typeof(x, "table")
+end
+
+function rt.read_number(x)
+	return rt.read_typeof(x, "number")
+end
+
+function rt.read_bool(x)
+	return rt.read_typeof(x, "boolean")
+end
+
+function rt.read_text(x)
+	if type(x) ~= "string" or not utf8.len(x) then
+		rt.bad(x, "text")
+	end
+	return x
+end
+
+function rt.read_char(x)
+	if type(x) ~= "string" or utf8.len(x) ~= 1 then
+		rt.bad(x, "one character")
+	end
+	return x
+end
+
+function rt.read_name(x, what, names)
+	if not table.find(names, x) then
+		rt.bad(x, `the name of a \`{what}\``)
+	end
+	return x
+end
+
+function rt.read_item(x, of)
+	if typeof(x) ~= "EnumItem" or x.EnumType ~= of then
+		rt.bad(x, `an item of {of}`)
+	end
+	return x
+end
+
+function rt.read_instance(x, class)
+	if typeof(x) ~= "Instance" or not x:IsA(class) then
+		rt.bad(x, `a {class}`)
+	end
+	return x
+end
+
+function rt.read_list(x, read, count)
+	rt.read_table(x)
+	local n = 0
+	for _ in x do
+		n += 1
+	end
+	if n ~= #x or (count and n ~= count) then
+		rt.bad(x, if count then `a list of {count}` else "a list without gaps")
+	end
+	local out = table.create(n)
+	for i = 1, n do
+		out[i] = rt.part(x, i, read)
+	end
+	return out
+end
+
+function rt.read_map(x, read_key, read)
+	rt.read_table(x)
+	local out = { n = 0, v = {} }
+	for key in x do
+		out.n += 1
+		out.v[read_key(key)] = rt.part(x, key, read)
+	end
+	return out
+end
+
+function rt.read_set(x, read)
+	local map = { n = 0, v = {} }
+	for _, key in rt.read_list(x, read) do
+		if not map.v[key] then
+			map.n += 1
+			map.v[key] = true
+		end
+	end
+	return { map = map }
+end
+
+function rt.write_list(x, write)
+	local out = {}
+	for key, value in x do
+		out[key] = write(value)
+	end
+	return out
+end
+
+function rt.write_set(x)
+	local out = {}
+	for key in x.map.v do
+		table.insert(out, key)
+	end
+	return out
+end
+
+function rt.read_or_nil(x, read)
+	if x == nil then
+		return nil
+	end
+	local ok, value = try_read(read, x)
+	return if ok then value else nil
+end
+
+local function result(ok, value)
+	return if ok then { tag = "Ok", _0 = value } else { tag = "Err", _0 = tostring(value) }
+end
+
+function rt.pcall(f)
+	return result(pcall(f))
+end
+
+function rt.try(object, method, ...)
+	return result(pcall(object[method], object, ...))
+end
+
+-- Roblox
+
+function rt.text_keys(x)
+	local out = {}
+	for key in x do
+		if type(key) == "string" then
+			table.insert(out, key)
+		end
+	end
+	return out
+end
+
+function rt.find(parent, name, class)
+	local child = parent:FindFirstChild(name)
+	return if child and child:IsA(class) then child else nil
+end
+
+function rt.wait_for(parent, name, class)
+	local child = parent:WaitForChild(name)
+	if not child:IsA(class) then
+		fail(`{child:GetFullName()} is a {child.ClassName}, not a {class}`)
+	end
+	return child
+end
+
+-- `count` says how many arguments make up the data, if it is a tuple.
+function rt.receive(source, f, read, count, from_player)
+	local function take(player, ...)
+		local ok, value = try_read(read, if count then { ... } else (...))
+		if not ok then
+			local from = if player then ` from {player.Name}` else ""
+			warn(`{source:GetFullName()}: dropped bad data{from}: {value}`)
+		elseif from_player then
+			f(player, value)
+		else
+			f(value)
+		end
+	end
+	return if from_player then take else function(...)
+		take(nil, ...)
+	end
+end
+
+function rt.respond(source, f, read, count, write, returns, from_player)
+	local function take(player, ...)
+		local ok, value = try_read(read, if count then { ... } else (...))
+		if not ok then
+			error(`{source.Name}: bad data: {value}`, 0)
+		end
+		local answer
+		if from_player then
+			answer = f(player, value)
+		else
+			answer = f(value)
+		end
+		if write then
+			answer = write(answer)
+		end
+		if returns then
+			return table.unpack(answer, 1, returns)
+		end
+		return answer
+	end
+	return if from_player then take else function(...)
+		return take(nil, ...)
+	end
+end
+
+function rt.answer(read, count, ok, ...)
+	if not ok then
+		return result(false, (...))
+	end
+	return result(try_read(read, if count then { ... } else (...)))
+end
+
+function rt.load_data(store, key, read)
+	local ok, value = pcall(store.GetAsync, store, key)
+	if ok and value ~= nil then
+		ok, value = try_read(read, value)
+	end
+	return result(ok, value)
+end
+
+function rt.update(store, key, read, write, f)
+	local function change(old)
+		if old ~= nil then
+			local ok, value = try_read(read, old)
+			if not ok then
+				error(value, 0)
+			end
+			old = value
+		end
+		local new = f(old)
+		return if new ~= nil and write then write(new) else new
+	end
+	local ok, value = pcall(store.UpdateAsync, store, key, change)
+	if ok and value ~= nil then
+		ok, value = try_read(read, value)
+	end
+	return result(ok, value)
+end
+
+function rt.message(topic, f, read)
+	return function(message)
+		local ok, value = try_read(read, message.Data)
+		if ok then
+			f(value)
+		else
+			warn(`{topic}: dropped a bad message: {value}`)
+		end
+	end
+end
