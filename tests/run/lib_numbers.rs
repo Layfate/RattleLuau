@@ -185,7 +185,8 @@ fn floats() {
     println!("{:?} {:?}", 1.0f64.total_cmp(&2.0), f64::NAN.partial_cmp(&1.0));
     println!("{} {} {}", (-7.5f64).rem_euclid(2.0), (-7.5f64).div_euclid(2.0), x.recip());
     println!("{} {} {}", 1.0f64.copysign(-2.0), 2.5f64.round_ties_even(), 1f64.sinh() > 1.0);
-    println!("{} {} {}", 2.7f32.sqrt(), 2.7f32.powi(3), 1.1f32 * 1.1);
+    // The last digit of an inexact `powi` depends on the platform, in Rust too.
+    println!("{} {} {}", 2.7f32.sqrt(), 2.5f32.powi(3), 1.1f32 * 1.1);
     println!("{} {:?} {:.3}", f32::MAX, f32::EPSILON, 2.5f32.sin());
     println!("{:?} {:?} {:?}", "1e3".parse::<f64>(), "abc".parse::<f64>(), "".parse::<f64>());
     println!("{:?} {:?} {:?}", "inf".parse::<f64>(), "-.5".parse::<f32>(), "0x10".parse::<f64>().is_err());

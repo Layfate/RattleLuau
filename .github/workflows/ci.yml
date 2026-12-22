@@ -38,7 +38,13 @@ jobs:
         run: |
           gh release download "$LUAU_VERSION" -R luau-lang/luau -p "luau-${{ matrix.luau }}.zip" -D "$RUNNER_TEMP"
           mkdir "$RUNNER_TEMP/luau"
-          cd "$RUNNER_TEMP/luau" && unzip -q "../luau-${{ matrix.luau }}.zip"
+          cd "$RUNNER_TEMP/luau"
+          # Windows runners have no `unzip`.
+          if [ "$RUNNER_OS" = Windows ]; then
+            7z x "../luau-${{ matrix.luau }}.zip" > /dev/null
+          else
+            unzip -q "../luau-${{ matrix.luau }}.zip"
+          fi
           chmod +x luau*
           if [ "$RUNNER_OS" = Windows ]; then
             echo "LUAU=$(cygpath -m "$PWD/luau.exe")" >> "$GITHUB_ENV"

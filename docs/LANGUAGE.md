@@ -55,6 +55,8 @@ Three things are not as in Rust:
 2. **`RefCell` doesn't notice a second borrow.** Rust panics if something is borrowed while it is being changed. The Luau goes on, with both looking at the same value. Avoid holding a `borrow_mut()` while calling something that waits.
 3. **Only ASCII letters change case.** `to_uppercase` and `to_lowercase` stop the script for other letters.
 
+The last digit of `powi`, `powf`, `sin`, `ln` and the like can differ too, as it does in Rust from one platform to the next.
+
 Arithmetic always checks for overflow, as a debug build does. Use `wrapping_add`, `checked_add` or `saturating_add` where that isn't what you want.
 
 A panic is a Luau error: it ends the thread that it happens in, such as one event handler, and the rest of the game goes on. `pcall` turns one into an `Err`:
