@@ -36,7 +36,7 @@ const BY_HAND = new Set(
   ContextActionService.BindAction ContextActionService.BindActionAtPriority
   RunService.BindToRenderStep MarketplaceService.ProcessReceipt DataModel.BindToClose
   DataModel.Workspace DataModel.RunService ServiceProvider.GetService ServiceProvider.FindService
-  Players.LocalPlayer MessagingService.PublishAsync MessagingService.SubscribeAsync
+  Players.LocalPlayer Players.GetPlayerFromCharacter MessagingService.PublishAsync MessagingService.SubscribeAsync
   Humanoid.Touched TextChatService.OnIncomingMessage`.split(/\s+/),
 );
 
@@ -223,8 +223,7 @@ function method(cls, m) {
   if (MAY_MISS.test(id)) ret = `Option<${ret}>`;
   const several = ret.startsWith("(") && ret !== "()";
   const make = (params, name) => {
-    // Any instance will do, such as the parent of a part that touched something.
-    const types = params.map((p) => (id === "Players.GetPlayerFromCharacter" ? "&Instance" : taken(p.Type)));
+    const types = params.map((p) => taken(p.Type));
     if (types.includes(null)) return null;
     const names = params.map((p) => {
       const n = snake(p.Name.replace(/[^A-Za-z0-9_]/g, "_"));

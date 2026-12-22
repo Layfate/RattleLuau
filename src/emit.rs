@@ -23,6 +23,10 @@ pub enum Target {
     Same,
 }
 
+/// How many names there can be at the top before the rest goes into a table.
+const MOST_LOCALS: usize = 140;
+const MORE: &str = "__more";
+
 /// Where a function goes in the script.
 #[derive(Clone, Copy, PartialEq)]
 pub enum Section {
@@ -743,7 +747,15 @@ impl<'a> Emitter<'a> {
         Ok(name)
     }
 
+    /// Where a new name at the top goes: a table, once there are many, since
+    /// Luau takes at most 200 local variables.
+    fn with_room(&self, base: &str) -> String {
+        let is_full = self.taken.len() >= MOST_LOCALS && !base.contains('.');
+        if is_full { format!("{MORE}.{base}") } else { base.into() }
+    }
+
     pub fn unique_fn(&mut self, base: &str) -> String {
+        let base = &self.with_room(base);
         let mut name = base.to_string();
         let mut n = 1;
         while self.taken.contains(&name) || self.members.contains(&name) {
@@ -756,13 +768,14 @@ impl<'a> Emitter<'a> {
 
     /// A name at the top of the script.
     pub fn unique_global(&mut self, base: &str) -> String {
-        let mut name = safe(base);
+        let base = self.with_room(&safe(base));
+        let mut name = base.clone();
         let mut n = 1;
-        while is_reserved(&name) || self.taken.contains(&name) {
+        while is_reserved(&name) || self.taken.contains(&name) || self.members.contains(&name) {
             n += 1;
             name = format!("{base}__{n}");
         }
-        self.taken.insert(name.clone());
+        if name.contains('.') { &mut self.members } else { &mut self.taken }.insert(name.clone());
         name
     }
 
@@ -952,7 +965,8 @@ impl<'a> Emitter<'a> {
             && matches!(&ty, Ty::Adt(id, _) if prog.adts[*id].native)
             && !self.late_consts.iter().any(|(n, _)| value.s.contains(&**n));
         if is_simple || early {
-            self.const_lines.push(format!("local {name} = {}\n", value.s));
+            let local = if name.contains('.') { "" } else { "local " };
+            self.const_lines.push(format!("{local}{name} = {}\n", value.s));
         } else if lines.is_empty() {
             self.late_consts.push((name.clone(), format!("{name} = {}\n", value.s)));
         } else {
@@ -970,10 +984,14 @@ impl<'a> Emitter<'a> {
     /// Puts the script together. `run` is what it ends with.
     pub fn finish(self, header: &str, run: &str) -> String {
         let mut code = String::new();
+        if self.taken.len() >= MOST_LOCALS {
+            code.push_str(&format!("-- For what no longer fits in Luau's 200 local variables\nlocal {MORE} = {{}}\n\n"));
+        }
         let mut services = self.services.clone();
         services.sort();
         for (class, name) in &services {
-            code.push_str(&format!("local {name} = game:GetService({})\n", quote(class)));
+            let local = if name.contains('.') { "" } else { "local " };
+            code.push_str(&format!("{local}{name} = game:GetService({})\n", quote(class)));
         }
         if !services.is_empty() {
             code.push('\n');
@@ -994,11 +1012,12 @@ impl<'a> Emitter<'a> {
         }
         let of = |part: Section| self.funcs.iter().filter(|f| f.part == part).collect::<Vec<_>>();
         let mut out = String::new();
-        let late: Vec<&str> = self.late_consts.iter().map(|(n, _)| &**n).collect();
+        let late: Vec<&str> = self.late_consts.iter().map(|(n, _)| &**n).filter(|n| !n.contains('.')).collect();
         let mut tables: Vec<String> = Vec::new();
         for (_, table) in &self.tables {
-            if self.funcs.iter().any(|f| f.name.split('.').next() == Some(table)) {
-                tables.push(format!("local {table} = {{}}\n"));
+            if self.funcs.iter().any(|f| f.name.rsplit_once('.').is_some_and(|(of, _)| of == table)) {
+                let local = if table.contains('.') { "" } else { "local " };
+                tables.push(format!("{local}{table} = {{}}\n"));
             }
         }
         if !self.vtables.is_empty() {
@@ -1048,7 +1067,7 @@ impl<'a> Emitter<'a> {
         for (_, text) in &self.late_consts {
             code.push_str(text);
         }
-        if !late.is_empty() {
+        if !self.late_consts.is_empty() {
             code.push('\n');
         }
         code.push_str(run);

@@ -140,6 +140,9 @@ impl Instance {
 impl Players {
     /// The player whose device this runs on. Only for client scripts.
     pub fn local_player(&self) -> Player { luau!("@client $self.LocalPlayer") }
+    /// The player whose character this is. Any instance will do, such as the
+    /// parent of a part that touched something.
+    pub fn get_player_from_character(&self, character: &Instance) -> Option<Player> { luau!("rt.player_of($self, $character)") }
 }
 
 impl DataModel {
@@ -482,6 +485,8 @@ impl Content {
 pub struct Faces { pub top: bool, pub bottom: bool, pub left: bool, pub right: bool, pub back: bool, pub front: bool }
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct Axes { pub x: bool, pub y: bool, pub z: bool }
+impl Faces { pub fn new(faces: &[Enum::NormalId]) -> Faces { luau!("Faces.new(table.unpack($faces))") } }
+impl Axes { pub fn new(axes: &[Enum::Axis]) -> Axes { luau!("Axes.new(table.unpack($axes))") } }
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct DateTime { pub unix_timestamp: i64, pub unix_timestamp_millis: i64 }

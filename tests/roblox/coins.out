@@ -1,0 +1,28 @@
+Ann has [Hat]
+Bob has [Sword { damage: 7 }]
+warning:	couldn't load Cid: coins: expected a whole number that fits `i64`, got string
+Cid has [Hat]
+Ann	has	0
+Bob	has	40
+Cid	has	0
+-- Ann touches a coin twice, and a wall touches another
+0, 5, 0	Enum.Material.Neon	1, 0.7843137254901961, 0.1568627450980392
+coin's parent:	nil
+Ann has	5	and the next coin is in	Workspace
+-- the shop
+to Ann:	3 true
+Ann left the shop
+to all:	2 false
+Bob left the shop
+warning:	ReplicatedStorage.Shop: dropped bad data from Cid: _0: expected a whole number that fits `i32`, got string
+warning:	ReplicatedStorage.Shop: dropped bad data from Cid: _0: expected a whole number that fits `i32`, got number
+warning:	ReplicatedStorage.Shop: dropped bad data from Cid: slot: expected a whole number that fits `usize`, got nothing
+warning:	ReplicatedStorage.Shop: dropped bad data from Cid: expected a variant of `Request`, got string
+warning:	ReplicatedStorage.Shop: dropped bad data from Cid: expected a table, got number
+warning:	ReplicatedStorage.Shop: dropped bad data from Cid: expected a table, got nothing
+-- they leave
+{player_1={best={} coins=5 items={{tag=Hat}}} player_2={best={level1=9.5} coins=40 items={{damage=7 tag=Sword}} title=Sir} player_3={best={} coins=lots items={}}}
+warning:	the data store is down
+warning:	couldn't load Dee: the data store is down
+Dee has [Hat]
+a coin turned:	-0.8414709848078965, -0, -0.5403023058681398

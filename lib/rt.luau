@@ -1816,6 +1816,10 @@ function rt.find(parent, name, class)
 	return if child and child:IsA(class) then child else nil
 end
 
+function rt.player_of(players, character)
+	return if character:IsA("Model") then players:GetPlayerFromCharacter(character) else nil
+end
+
 function rt.wait_for(parent, name, class)
 	local child = parent:WaitForChild(name)
 	if not child:IsA(class) then

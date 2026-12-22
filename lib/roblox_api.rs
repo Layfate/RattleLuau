@@ -7451,7 +7451,6 @@ impl Players {
     pub fn use_strafing_animations(&self) -> bool { luau!("$self.UseStrafingAnimations") }
     pub fn set_use_strafing_animations(&self, value: bool) { luau!("$self.UseStrafingAnimations = $value") }
     pub fn get_player_by_user_id(&self, user_id: i64) -> Option<Player> { luau!("$self:GetPlayerByUserId($user_id)") }
-    pub fn get_player_from_character(&self, character: &Instance) -> Option<Player> { luau!("$self:GetPlayerFromCharacter($character)") }
     pub fn get_players(&self) -> Vec<Player> { luau!("$self:GetPlayers()") }
     /// Waits.
     pub fn ban_async(&self, config: &Dictionary) { luau!("$self:BanAsync($config)") }

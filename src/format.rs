@@ -72,7 +72,7 @@ fn which(text: &str, span: Span) -> Result<Which> {
 
 fn argument(text: &str, next: &mut usize, span: Span) -> Result<Piece> {
     let (name, spec_text) = text.split_once(':').unwrap_or((text, ""));
-    let mut auto = |next: &mut usize| {
+    let auto = |next: &mut usize| {
         *next += 1;
         Which::At(*next - 1)
     };
@@ -86,7 +86,7 @@ fn argument(text: &str, next: &mut usize, span: Span) -> Result<Piece> {
     } else if is_align(rest.first()) {
         spec.align = Some(rest.remove(0));
     }
-    let mut eat = |rest: &mut Vec<char>, c: char| {
+    let eat = |rest: &mut Vec<char>, c: char| {
         let yes = rest.first() == Some(&c);
         if yes {
             rest.remove(0);

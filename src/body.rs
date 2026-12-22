@@ -829,7 +829,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 format!("{0}.t[{0}.k] = {1}", r.at(prec::PATH), v.s)
             }
             Base::Temp(t) => format!("rt.assign({}, {})", t.s, v.s),
-            Base::Slot(..) | Base::Parts(_) | Base::Ref(_) => return,
+            Base::Parts(_) | Base::Ref(_) => return,
         };
         self.push(line);
     }
