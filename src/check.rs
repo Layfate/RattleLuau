@@ -151,7 +151,9 @@ impl<'a> Checker<'a> {
         if let Some((pred, at)) = self.s.pending.first().cloned() {
             let what = match &pred {
                 Pred::Trait(ty, tr) => format!("{}: {}", self.show(ty), self.prog.show_trait(tr)),
-                Pred::Proj(ty, _, name, _) | Pred::Fn(ty, _, Ty::Param(_, name)) => format!("{}::{name}", self.show(ty)),
+                Pred::Proj(ty, _, name, _) | Pred::Fn(ty, _, Ty::Param(_, name)) => {
+                    format!("{}::{name}", self.show(ty))
+                }
                 Pred::Fn(ty, ..) => self.show(ty),
             };
             return Err(Diag::new(at, format!("can't tell which type this is (`{what}`)"))
@@ -215,10 +217,11 @@ impl<'a> Checker<'a> {
                     if self.prog.mods[self.prog.adts[*id].module].root != self.prog.root("std"));
                 match &*name {
                     "Display" => diag.help("implement `Display` for it, or print it with `{:?}`"),
-                    n if own && derivable.contains(&n) => {
-                        diag.help(format!("add `#[derive({n})]` above `{}`", self.show(self.s.shallow(ty).strip_refs())))
+                    n if own && derivable.contains(&n) => diag
+                        .help(format!("add `#[derive({n})]` above `{}`", self.show(self.s.shallow(ty).strip_refs()))),
+                    "Iterator" | "IntoIterator" => {
+                        diag.help("only something like a range, a `Vec` or `.iter()` can be iterated")
                     }
-                    "Iterator" | "IntoIterator" => diag.help("only something like a range, a `Vec` or `.iter()` can be iterated"),
                     _ => diag,
                 }
             }
@@ -942,21 +945,31 @@ impl<'a> Checker<'a> {
     /// Why RattleLuau leaves out something that Rust has.
     fn why_not(&self, this: &Ty, name: &str) -> Option<&'static str> {
         const COUNTS: &[&str] = &[
-            "strong_count", "weak_count", "get_mut", "make_mut", "try_unwrap", "into_inner", "unwrap_or_clone",
-            "downgrade", "upgrade",
+            "strong_count",
+            "weak_count",
+            "get_mut",
+            "make_mut",
+            "try_unwrap",
+            "into_inner",
+            "unwrap_or_clone",
+            "downgrade",
+            "upgrade",
         ];
         let this = this.strip_refs();
         if self.prog.is_adt(this, "Rc") && COUNTS.contains(&name) {
-            return Some("Luau frees an `Rc` by itself and doesn't count its owners; put a `RefCell` inside to change it");
+            return Some(
+                "Luau frees an `Rc` by itself and doesn't count its owners; put a `RefCell` inside to change it",
+            );
         }
         if name == "capacity" {
             return Some("Luau's tables and strings grow by themselves and have no capacity");
         }
-        const PARTS: &[&str] = &[
-            "split_at_mut", "split_first_mut", "split_last_mut", "chunks_mut", "chunks_exact_mut", "split_mut",
-        ];
+        const PARTS: &[&str] =
+            &["split_at_mut", "split_first_mut", "split_last_mut", "chunks_mut", "chunks_exact_mut", "split_mut"];
         if PARTS.contains(&name) {
-            return Some("part of a list would be a copy in Luau, so changing it would be lost; change the list by index");
+            return Some(
+                "part of a list would be a copy in Luau, so changing it would be lost; change the list by index",
+            );
         }
         if self.prog.is_adt(this, "RefCell") && name.starts_with("try_borrow") {
             return Some("RattleLuau doesn't track borrows while the game runs; use `borrow` or `borrow_mut`");
@@ -965,7 +978,9 @@ impl<'a> Checker<'a> {
             if name == "MAX" || name == "MIN" {
                 return Some("Luau's numbers are exact only up to 2^53; use an `Option`, or `i32::MAX` or `u32::MAX`");
             }
-            return Some("Luau's numbers are exact only up to 2^53, so this isn't there for 64-bit integers; use a 32-bit one");
+            return Some(
+                "Luau's numbers are exact only up to 2^53, so this isn't there for 64-bit integers; use a 32-bit one",
+            );
         }
         None
     }
@@ -1409,7 +1424,9 @@ impl<'a> Checker<'a> {
                 return Err(diag.help(format!("did you mean `{near}`?")));
             }
             let names: Vec<String> = fields.iter().map(|(n, _)| format!("`{n}`")).collect();
-            if !names.is_empty() && !matches!(self.prog.mods[self.prog.adts[*id].module].root, r if r == self.prog.root("std")) {
+            if !names.is_empty()
+                && !matches!(self.prog.mods[self.prog.adts[*id].module].root, r if r == self.prog.root("std"))
+            {
                 return Err(diag.help(format!("its fields are {}", names.join(", "))));
             }
         }
@@ -1557,7 +1574,8 @@ impl<'a> Checker<'a> {
         let diag = Diag::new(span, format!("`{}` and `{}` don't work together here", shown[0], shown[1]));
         let numbers = types.iter().all(|t| self.s.is_number(t.strip_refs()));
         if numbers {
-            return diag.help(format!("Rust never converts numbers by itself: use `as {}`", shown[0].trim_start_matches('&')));
+            return diag
+                .help(format!("Rust never converts numbers by itself: use `as {}`", shown[0].trim_start_matches('&')));
         }
         if types.iter().any(|t| self.prog.is_adt(t, "Option")) {
             return diag.help("one of them may be `None`: take the value out first");
@@ -1601,8 +1619,7 @@ impl<'a> Checker<'a> {
     }
 
     fn arithmetic(&mut self, op: BinOp, left: Expr, right: Expr, span: Span) -> Result<Expr> {
-        let (l, r) =
-            (self.s.resolve(&left.ty).strip_refs().clone(), self.s.resolve(&right.ty).strip_refs().clone());
+        let (l, r) = (self.s.resolve(&left.ty).strip_refs().clone(), self.s.resolve(&right.ty).strip_refs().clone());
         let shifts = matches!(op, BinOp::Shl | BinOp::Shr);
         let bits = matches!(op, BinOp::BitAnd | BinOp::BitOr | BinOp::BitXor);
         let both = |s: &Solver, f: fn(&Solver, &Ty) -> bool| f(s, &l) && (f(s, &r) || s.is_open(&r));
@@ -1636,8 +1653,7 @@ impl<'a> Checker<'a> {
 
     fn compare(&mut self, op: BinOp, mut left: Expr, mut right: Expr, span: Span) -> Result<Expr> {
         let is_ref = |c: &Self, e: &Expr| matches!(c.s.shallow(&e.ty), Ty::Ref(..));
-        let (l, r) =
-            (self.s.resolve(&left.ty).strip_refs().clone(), self.s.resolve(&right.ty).strip_refs().clone());
+        let (l, r) = (self.s.resolve(&left.ty).strip_refs().clone(), self.s.resolve(&right.ty).strip_refs().clone());
         let text = |c: &Self, t: &Ty| *t == Ty::Str || c.prog.is_adt(t, "String");
         let scalar = |c: &Self, t: &Ty| c.s.is_number(t) || matches!(t, Ty::Bool | Ty::Char);
         let builtin = (text(self, &l) && text(self, &r))
@@ -1677,7 +1693,11 @@ impl<'a> Checker<'a> {
             let right = borrow(mk(Kind::Retype(right), whole(&y), span));
             let of = TraitRef { id: self.prog.tr("PartialEq"), args: Rc::from([y.clone()]) };
             self.s.require(Pred::Trait(x.clone(), of));
-            mk(Kind::Call(FnRef { id: self.prog.rt_fn("list_eq"), args: vec![x, y] }, vec![left, right]), Ty::Bool, span)
+            mk(
+                Kind::Call(FnRef { id: self.prog.rt_fn("list_eq"), args: vec![x, y] }, vec![left, right]),
+                Ty::Bool,
+                span,
+            )
         } else {
             let tr = if equality { "PartialEq" } else { "PartialOrd" };
             let pred = Pred::Trait(l.clone(), TraitRef { id: self.prog.tr(tr), args: Rc::from([r.clone()]) });
@@ -1713,7 +1733,8 @@ impl<'a> Checker<'a> {
         self.settle()?;
         let r = self.s.resolve(&value.ty).strip_refs().clone();
         let text = self.prog.is_adt(&ty, "String") && op == BinOp::Add;
-        if text && (r == Ty::Str || self.prog.is_adt(&r, "String")) && matches!(self.s.shallow(&value.ty), Ty::Ref(..)) {
+        if text && (r == Ty::Str || self.prog.is_adt(&r, "String")) && matches!(self.s.shallow(&value.ty), Ty::Ref(..))
+        {
             let value = self.peel(value);
             return Ok(mk(Kind::AssignOp(op, place, value), Ty::unit(), span));
         }
@@ -2130,16 +2151,22 @@ impl<'a> Checker<'a> {
             Ty::Adt(id, args) if *id == option => {
                 let any = self.s.fresh();
                 if !self.s.unify(&ret, &Ty::Adt(option, Rc::from([any]))) {
-                    return Err(Diag::new(span, format!("this function returns `{}`, so `?` can't give `None`", self.show(&ret)))
-                        .help("return an `Option`, or use `if let` or `.ok_or(..)?`"));
+                    return Err(Diag::new(
+                        span,
+                        format!("this function returns `{}`, so `?` can't give `None`", self.show(&ret)),
+                    )
+                    .help("return an `Option`, or use `if let` or `.ok_or(..)?`"));
                 }
                 Ok(mk(Kind::Try { of: e, from: None }, args[0].clone(), span))
             }
             Ty::Adt(id, args) if *id == result => {
                 let (ok, err) = (self.s.fresh(), self.s.fresh());
                 if !self.s.unify(&ret, &Ty::Adt(result, Rc::from([ok, err.clone()]))) {
-                    return Err(Diag::new(span, format!("this function returns `{}`, so `?` can't return the error", self.show(&ret)))
-                        .help("return a `Result`, or handle the error with `match`"));
+                    return Err(Diag::new(
+                        span,
+                        format!("this function returns `{}`, so `?` can't return the error", self.show(&ret)),
+                    )
+                    .help("return a `Result`, or handle the error with `match`"));
                 }
                 if self.s.is_open(&err) {
                     self.s.unify(&err, &args[1]);
@@ -2296,7 +2323,10 @@ impl<'a> Checker<'a> {
             guard: None,
             body: e(ExprKind::If(
                 e(same),
-                e(ExprKind::Block(ast::Block { stmts: vec![ast::Stmt::Expr(fail, true)], tail: None, span: Span::default() }, None)),
+                e(ExprKind::Block(
+                    ast::Block { stmts: vec![ast::Stmt::Expr(fail, true)], tail: None, span: Span::default() },
+                    None,
+                )),
                 None,
             )),
         };
@@ -2327,7 +2357,10 @@ impl<'a> Checker<'a> {
                 crate::format::Which::Named(name) => match names.iter().find(|(n, _)| n == name) {
                     Some((_, i)) => *i,
                     None => {
-                        values.push(ast::Expr { kind: Box::new(ExprKind::Path(simple_path(name.clone(), at))), span: at });
+                        values.push(ast::Expr {
+                            kind: Box::new(ExprKind::Path(simple_path(name.clone(), at))),
+                            span: at,
+                        });
                         names.push((name.clone(), values.len() - 1));
                         values.len() - 1
                     }
@@ -2497,9 +2530,8 @@ fn find_open(e: &mut Expr, open: &mut Option<Span>) {
 fn parts_pattern<'x>(to: &'x ast::Expr, parts: &mut Vec<(Name, &'x ast::Expr)>) -> Result<ast::Pat> {
     use ast::PatKind as P;
     let span = to.span;
-    let mut all = |list: &'x [ast::Expr]| -> Result<Vec<ast::Pat>> {
-        list.iter().map(|e| parts_pattern(e, parts)).collect()
-    };
+    let mut all =
+        |list: &'x [ast::Expr]| -> Result<Vec<ast::Pat>> { list.iter().map(|e| parts_pattern(e, parts)).collect() };
     let kind = match &*to.kind {
         ExprKind::Tuple(list) => P::Tuple(all(list)?),
         ExprKind::Array(list) => P::Slice(all(list)?),

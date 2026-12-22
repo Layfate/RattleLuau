@@ -18,13 +18,8 @@ pub fn derive(item: &Item, native: bool) -> Result<Vec<ImplDecl>> {
     }
     let (generics, variants, is_enum) = match &item.kind {
         ItemKind::Struct(generics, fields) => {
-            let only = VariantDecl {
-                name: item.name.clone(),
-                fields: fields.clone(),
-                discriminant: None,
-                is_default: true,
-                span: item.span,
-            };
+            let only =
+                VariantDecl { name: item.name.clone(), fields: fields.clone(), discriminant: None, is_default: true };
             (generics, vec![only], false)
         }
         ItemKind::Enum(generics, variants) => (generics, variants.clone(), true),
@@ -113,8 +108,7 @@ impl Shape<'_> {
         }
         let mut arms = String::new();
         for v in self.variants {
-            let values: String =
-                fields(v).iter().map(|f| format!("{f}: std::clone::Clone::clone(a_{f}), ")).collect();
+            let values: String = fields(v).iter().map(|f| format!("{f}: std::clone::Clone::clone(a_{f}), ")).collect();
             let _ = write!(arms, "{} => {} {{ {values} }}, ", self.pattern(v, "a_"), self.path(v));
         }
         format!("fn clone(&self) -> Self {{ match self {{ {arms} }} }}")
@@ -141,12 +135,8 @@ impl Shape<'_> {
 
     /// The variant's position, as an expression on `of`.
     fn position(&self, of: &str) -> String {
-        let arms: String = self
-            .variants
-            .iter()
-            .enumerate()
-            .map(|(i, v)| format!("{} {{ .. }} => {i}usize, ", self.path(v)))
-            .collect();
+        let arms: String =
+            self.variants.iter().enumerate().map(|(i, v)| format!("{} {{ .. }} => {i}usize, ", self.path(v))).collect();
         format!("match {of} {{ {arms} }}")
     }
 
@@ -196,8 +186,7 @@ impl Shape<'_> {
         }
         let mut arms = String::new();
         for (i, v) in self.variants.iter().enumerate() {
-            let mut keys: Vec<String> =
-                fields(v).iter().map(|f| format!("std::hash::Hash::__key(a_{f})")).collect();
+            let mut keys: Vec<String> = fields(v).iter().map(|f| format!("std::hash::Hash::__key(a_{f})")).collect();
             if self.is_enum {
                 keys.insert(0, format!("std::hash::Hash::__key(&{i}usize)"));
             }
@@ -239,8 +228,7 @@ impl Shape<'_> {
         let Some(v) = self.variants.iter().find(|v| v.is_default) else {
             return Err(Diag::new(span, "this enum has no default variant").help("mark one with `#[default]`"));
         };
-        let values: String =
-            fields(v).iter().map(|f| format!("{f}: std::default::Default::default(), ")).collect();
+        let values: String = fields(v).iter().map(|f| format!("{f}: std::default::Default::default(), ")).collect();
         Ok(format!("fn default() -> Self {{ {} {{ {values} }} }}", self.path(v)))
     }
 }

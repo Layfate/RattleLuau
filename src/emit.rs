@@ -118,7 +118,8 @@ impl<'a> Emitter<'a> {
         // Each of the library's types and modules may get a table of functions.
         e.item_names.extend(prog.adts.iter().map(|a| a.name.trim_matches('_').to_string()));
         e.item_names.extend(prog.mods.iter().map(|m| m.name.trim_matches('_').to_string()));
-        e.item_names.extend(["f32", "f64", "bool", "char", "str", "slice", "array", "tuple", "closure"].map(String::from));
+        e.item_names
+            .extend(["f32", "f64", "bool", "char", "str", "slice", "array", "tuple", "closure"].map(String::from));
         e.item_names.extend(IntTy::ALL.map(|t| t.name().to_string()));
         e
     }
@@ -409,7 +410,9 @@ impl<'a> Emitter<'a> {
             Ty::Adt(id, args) if *id == self.prog().adt("Box") || *id == self.prog().adt("Rc") => {
                 self.is_simple_key(&args[0])
             }
-            Ty::Adt(id, _) => *id == self.prog().adt("String") || self.prog().adts[*id].is_units() || self.is_handle(*id),
+            Ty::Adt(id, _) => {
+                *id == self.prog().adt("String") || self.prog().adts[*id].is_units() || self.is_handle(*id)
+            }
             _ => false,
         }
     }
@@ -533,7 +536,8 @@ impl<'a> Emitter<'a> {
             }
             for (i, (_, field)) in variant.fields.iter().enumerate() {
                 let Ok(field) = self.norm(&subst.ty(field)) else { continue };
-                let shown = if self.is_nullable(&field) && field.is_unit() { "any".into() } else { self.luau_ty(&field) };
+                let shown =
+                    if self.is_nullable(&field) && field.is_unit() { "any".into() } else { self.luau_ty(&field) };
                 match self.field_name(id, v, i) {
                     Some(field) => fields.push(format!("{field}: {shown}")),
                     None if i == 0 => fields.push("[number]: any".into()),
@@ -608,9 +612,10 @@ impl<'a> Emitter<'a> {
     /// A function's name in a trait object. Two traits may share a name, as `fmt`.
     fn dyn_name(&self, this: &Ty, tr: usize, name: &str) -> String {
         let prog = self.prog();
-        let same = Solver::new(prog, &[]).bounds_of(this).into_iter().filter(|p| {
-            matches!(p, Pred::Trait(_, t) if prog.traits[t.id].fns.iter().any(|(n, _)| &**n == name))
-        });
+        let same = Solver::new(prog, &[])
+            .bounds_of(this)
+            .into_iter()
+            .filter(|p| matches!(p, Pred::Trait(_, t) if prog.traits[t.id].fns.iter().any(|(n, _)| &**n == name)));
         if same.count() > 1 { format!("{}_{name}", prog.traits[tr].name) } else { safe(name) }
     }
 
@@ -986,7 +991,9 @@ impl<'a> Emitter<'a> {
     pub fn finish(self, header: &str, run: &str) -> String {
         let mut code = String::new();
         if self.taken.len() >= MOST_LOCALS {
-            code.push_str(&format!("-- For what no longer fits in Luau's 200 local variables\nlocal {MORE} = {{}}\n\n"));
+            code.push_str(&format!(
+                "-- For what no longer fits in Luau's 200 local variables\nlocal {MORE} = {{}}\n\n"
+            ));
         }
         let mut services = self.services.clone();
         services.sort();

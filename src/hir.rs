@@ -68,14 +68,23 @@ pub enum Kind {
     AssignOp(BinOp, Expr, Expr),
     Call(FnRef, Vec<Expr>),
     CallValue(Expr, Vec<Expr>),
-    Adt { adt: usize, variant: usize, fields: Vec<(usize, Expr)>, base: Option<Expr> },
+    Adt {
+        adt: usize,
+        variant: usize,
+        fields: Vec<(usize, Expr)>,
+        base: Option<Expr>,
+    },
     Tuple(Vec<Expr>),
     Array(Vec<Expr>),
     Repeat(Expr, Ty),
     Field(Expr, usize),
     Index(Expr, Expr),
     /// `index`, or `index_mut` where the place is changed.
-    IndexCall { base: Expr, index: Expr, of: FnRef },
+    IndexCall {
+        base: Expr,
+        index: Expr,
+        of: FnRef,
+    },
     Deref(Expr),
     Borrow(bool, Expr),
     /// The same value under another type, as a `Box<T>` as its `T`.
@@ -88,17 +97,33 @@ pub enum Kind {
     Match(Expr, Vec<Arm>),
     Loop(Expr, usize),
     While(Expr, Expr, usize),
-    For { pat: Pat, over: Expr, item: Ty, into: FnRef, next: FnRef, body: Expr, label: usize },
+    For {
+        pat: Pat,
+        over: Expr,
+        item: Ty,
+        into: FnRef,
+        next: FnRef,
+        body: Expr,
+        label: usize,
+    },
     Break(usize, Option<Expr>),
     Continue(usize),
     Return(Option<Expr>),
-    Closure { params: Vec<Pat>, body: Expr, is_move: bool },
+    Closure {
+        params: Vec<Pat>,
+        body: Expr,
+        is_move: bool,
+    },
     Cast(Expr),
-    Try { of: Expr, from: Option<FnRef> },
+    Try {
+        of: Expr,
+        from: Option<FnRef>,
+    },
     Format(Vec<Expr>, Vec<Piece>),
 }
 
 #[derive(Clone, Debug)]
+#[allow(clippy::large_enum_variant)]
 pub enum Stmt {
     Let(Pat, Option<Expr>, Option<Expr>),
     Expr(Expr),
@@ -145,16 +170,28 @@ pub struct Pat {
 pub enum PatKind {
     Wild,
     /// `by_ref` borrows the place in place of taking its value.
-    Bind { local: LocalId, by_ref: Option<bool>, sub: Option<Box<Pat>> },
+    Bind {
+        local: LocalId,
+        by_ref: Option<bool>,
+        sub: Option<Box<Pat>>,
+    },
     Lit(Lit),
     Const(Expr),
     Range(Option<Lit>, Option<Lit>, bool),
     Tuple(Vec<Pat>),
-    Variant { adt: usize, variant: usize, fields: Vec<(usize, Pat)> },
+    Variant {
+        adt: usize,
+        variant: usize,
+        fields: Vec<(usize, Pat)>,
+    },
     Deref(Box<Pat>),
     Or(Vec<Pat>),
     /// `rest` is `None` for a fixed length, and its pattern may be absent.
-    Slice { before: Vec<Pat>, rest: Option<Option<Box<Pat>>>, after: Vec<Pat> },
+    Slice {
+        before: Vec<Pat>,
+        rest: Option<Option<Box<Pat>>>,
+        after: Vec<Pat>,
+    },
 }
 
 impl Expr {

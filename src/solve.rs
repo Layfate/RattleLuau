@@ -465,8 +465,8 @@ impl<'a> Solver<'a> {
                     Some((p, r)) => {
                         let params: Vec<Ty> = params.iter().map(|t| self.norm_at(t, depth + 1)).collect();
                         let ret = self.norm_at(ret, depth + 1);
-                        let same = self.unify_all(&p, &params)
-                            && (self.shallow(&r) == Ty::Never || self.unify(&r, &ret));
+                        let same =
+                            self.unify_all(&p, &params) && (self.shallow(&r) == Ty::Never || self.unify(&r, &ret));
                         if same { Tri::Yes } else { Tri::No }
                     }
                     None if self.is_open(&ty) => Tri::Maybe,
@@ -497,6 +497,7 @@ impl<'a> Solver<'a> {
     }
 
     /// Settles what can be settled. An error is a predicate that can't hold.
+    #[allow(clippy::result_large_err)]
     pub fn process(&mut self) -> Result<(), (Pred, Span)> {
         loop {
             let mut progress = false;

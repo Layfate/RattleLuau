@@ -79,7 +79,6 @@ pub struct AdtDef {
     pub params: Vec<ParamDef>,
     pub preds: Vec<Pred>,
     pub variants: Vec<Variant>,
-    pub span: Span,
 }
 
 impl AdtDef {
@@ -91,7 +90,6 @@ impl AdtDef {
 
 pub struct TraitDef {
     pub name: Name,
-    pub module: usize,
     /// `Self` is the first.
     pub params: Vec<ParamDef>,
     pub supers: Vec<Pred>,
@@ -102,7 +100,6 @@ pub struct TraitDef {
 }
 
 pub struct ImplDef {
-    pub module: usize,
     pub params: Vec<ParamDef>,
     pub preds: Vec<Pred>,
     pub of: Option<TraitRef>,
@@ -110,7 +107,6 @@ pub struct ImplDef {
     pub assoc: Vec<(Name, Ty)>,
     pub fns: Vec<(Name, usize)>,
     pub consts: Vec<(Name, usize)>,
-    pub span: Span,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -200,14 +196,66 @@ pub struct Lang {
 }
 
 const LANG_ADTS: &[&str] = &[
-    "Option", "Result", "Box", "Rc", "Vec", "String", "Range", "RangeInclusive", "RangeFrom", "RangeTo",
-    "RangeToInclusive", "RangeFull", "Ordering", "Iter", "Formatter",
+    "Option",
+    "Result",
+    "Box",
+    "Rc",
+    "Vec",
+    "String",
+    "Range",
+    "RangeInclusive",
+    "RangeFrom",
+    "RangeTo",
+    "RangeToInclusive",
+    "RangeFull",
+    "Ordering",
+    "Iter",
+    "Formatter",
 ];
 const LANG_TRAITS: &[&str] = &[
-    "Copy", "Default", "Clone", "Deref", "DerefMut", "Iterator", "IntoIterator", "PartialEq", "PartialOrd", "Ord", "Display",
-    "Debug", "From", "Index", "IndexMut", "Add", "Sub", "Mul", "Div", "Rem", "Neg", "Not", "BitAnd", "BitOr",
-    "BitXor", "Shl", "Shr", "AddAssign", "SubAssign", "MulAssign", "DivAssign", "RemAssign", "BitAndAssign",
-    "BitOrAssign", "BitXorAssign", "ShlAssign", "ShrAssign", "Eq", "Hash", "LowerHex", "UpperHex", "Binary", "Octal",
+    "Copy",
+    "Default",
+    "Clone",
+    "Deref",
+    "DerefMut",
+    "Iterator",
+    "IntoIterator",
+    "PartialEq",
+    "PartialOrd",
+    "Ord",
+    "Display",
+    "Debug",
+    "From",
+    "Index",
+    "IndexMut",
+    "Add",
+    "Sub",
+    "Mul",
+    "Div",
+    "Rem",
+    "Neg",
+    "Not",
+    "BitAnd",
+    "BitOr",
+    "BitXor",
+    "Shl",
+    "Shr",
+    "AddAssign",
+    "SubAssign",
+    "MulAssign",
+    "DivAssign",
+    "RemAssign",
+    "BitAndAssign",
+    "BitOrAssign",
+    "BitXorAssign",
+    "ShlAssign",
+    "ShrAssign",
+    "Eq",
+    "Hash",
+    "LowerHex",
+    "UpperHex",
+    "Binary",
+    "Octal",
 ];
 
 #[derive(Default)]
@@ -364,7 +412,7 @@ impl Program {
                         ItemKind::Enum(_, all) => all.iter().map(|v| Variant::unit(&v.name, 0)).collect(),
                         _ => Vec::new(),
                     };
-                    self.adts.push(AdtDef { name: name.clone(), module, kind, native, params, preds, variants, span });
+                    self.adts.push(AdtDef { name: name.clone(), module, kind, native, params, preds, variants });
                     self.bind(module, &name, Binding::Adt(id), false, span)?;
                     if matches!(&item.kind, ItemKind::Struct(_, Fields::Unit | Fields::Tuple(_))) {
                         self.bind(module, &name, Binding::Variant(id, 0), true, span)?;
@@ -382,7 +430,6 @@ impl Program {
                     });
                     self.traits.push(TraitDef {
                         name: name.clone(),
-                        module,
                         params,
                         supers: Vec::new(),
                         assoc: assoc.collect(),
@@ -448,7 +495,16 @@ impl Program {
         value: Option<Rc<Expr>>,
         span: Span,
     ) -> usize {
-        self.consts.push(ConstDef { name: name.clone(), module, parent, ty, value, is_static: false, is_pub: false, span });
+        self.consts.push(ConstDef {
+            name: name.clone(),
+            module,
+            parent,
+            ty,
+            value,
+            is_static: false,
+            is_pub: false,
+            span,
+        });
         self.consts.len() - 1
     }
 
@@ -663,11 +719,15 @@ impl Program {
     fn instead_of(path: &str) -> &'static str {
         let part = path.split("::").nth(1).unwrap_or("");
         match part {
-            _ if path.ends_with("::Weak") => "Luau frees values that only refer to each other, so an `Rc` does here too",
+            _ if path.ends_with("::Weak") => {
+                "Luau frees values that only refer to each other, so an `Rc` does here too"
+            }
             "thread" => "use `roblox::task::spawn` to run code beside this, and `roblox::task::wait` to wait",
             "sync" => "a script is one thread: use `Rc` and `RefCell`",
             "time" => "use `roblox::clock()`, which gives seconds as an `f64`",
-            "fs" | "io" | "net" | "env" | "process" | "path" => "Roblox scripts can't reach the computer that they run on",
+            "fs" | "io" | "net" | "env" | "process" | "path" => {
+                "Roblox scripts can't reach the computer that they run on"
+            }
             _ => "RattleLuau's standard library doesn't have it (yet)",
         }
     }
@@ -817,9 +877,7 @@ impl Program {
         Ok(match &ast.kind {
             TyKind::Never => Ty::Never,
             TyKind::Infer => holes.infer(ast.span)?,
-            TyKind::Tuple(all) => {
-                Ty::Tuple(all.iter().map(|t| self.lower_ty(scope, t, holes)).collect::<Result<_>>()?)
-            }
+            TyKind::Tuple(all) => Ty::Tuple(all.iter().map(|t| self.lower_ty(scope, t, holes)).collect::<Result<_>>()?),
             TyKind::Ref(m, to) => Ty::reference(*m, self.lower_ty(scope, to, holes)?),
             TyKind::Slice(of) => Ty::Slice(Rc::new(self.lower_ty(scope, of, holes)?)),
             TyKind::Array(of, n) => {
@@ -993,13 +1051,7 @@ impl Program {
         }
     }
 
-    pub fn lower_args(
-        &self,
-        scope: &Scope,
-        params: &[ParamDef],
-        seg: &Seg,
-        holes: &mut dyn Holes,
-    ) -> Result<Vec<Ty>> {
+    pub fn lower_args(&self, scope: &Scope, params: &[ParamDef], seg: &Seg, holes: &mut dyn Holes) -> Result<Vec<Ty>> {
         let mut args = Vec::new();
         for (i, arg) in seg.args.iter().enumerate() {
             // `Grid<N>` parses `N` as a type.
@@ -1008,9 +1060,7 @@ impl Program {
                 _ => None,
             };
             args.push(match named {
-                Some(p) => {
-                    self.lower_const(scope, &Expr { span: p.span, kind: Box::new(ExprKind::Path(p)) })?
-                }
+                Some(p) => self.lower_const(scope, &Expr { span: p.span, kind: Box::new(ExprKind::Path(p)) })?,
                 None => self.lower_ty(scope, arg, holes)?,
             });
         }
@@ -1128,7 +1178,8 @@ impl Program {
         let params = self.traits[id].params.clone();
         let this = params[0].ty();
         let own = TraitRef { id, args: params[1..].iter().map(ParamDef::ty).collect() };
-        let mut scope = Scope { module, self_ty: Some(this.clone()), self_trait: Some(own.clone()), ..Scope::default() };
+        let mut scope =
+            Scope { module, self_ty: Some(this.clone()), self_trait: Some(own.clone()), ..Scope::default() };
         for (i, p) in decl.generics.params.iter().enumerate() {
             if let Some(default) = &p.default {
                 self.traits[id].params[i + 1].default = Some(self.lower_ty(&scope, default, &mut NoHoles)?);
@@ -1190,17 +1241,8 @@ impl Program {
         if let Some(tr) = &of {
             scope.self_trait = Some(tr.clone());
         }
-        let mut def = ImplDef {
-            module,
-            params,
-            preds,
-            of: of.clone(),
-            self_ty,
-            assoc: Vec::new(),
-            fns: Vec::new(),
-            consts: Vec::new(),
-            span,
-        };
+        let mut def =
+            ImplDef { params, preds, of: of.clone(), self_ty, assoc: Vec::new(), fns: Vec::new(), consts: Vec::new() };
         for item in &decl.items {
             if let AssocItem::Type(name, _, Some(ty), at) = item {
                 let ty = self.lower_ty(&scope, ty, &mut NoHoles)?;
@@ -1220,7 +1262,8 @@ impl Program {
                     if let Some(tr) = &of {
                         let tr = &self.traits[tr.id];
                         if !tr.fns.iter().any(|(n, _)| *n == f.name) {
-                            let diag = Diag::new(f.span, format!("the trait `{}` has no function `{}`", tr.name, f.name));
+                            let diag =
+                                Diag::new(f.span, format!("the trait `{}` has no function `{}`", tr.name, f.name));
                             return Err(match &*tr.name {
                                 "Hash" => diag.help("RattleLuau can only derive `Hash`: use `#[derive(Hash)]`"),
                                 _ => diag.help("it may exist in Rust, but RattleLuau's library doesn't have it (yet)"),
@@ -1446,7 +1489,8 @@ fn distance(a: &str, b: &str) -> usize {
     for i in 1..=a.len() {
         let mut row = vec![i];
         for j in 1..=b.len() {
-            let mut best = (rows[i - 1][j - 1] + (a[i - 1] != b[j - 1]) as usize).min(rows[i - 1][j] + 1).min(row[j - 1] + 1);
+            let mut best =
+                (rows[i - 1][j - 1] + (a[i - 1] != b[j - 1]) as usize).min(rows[i - 1][j] + 1).min(row[j - 1] + 1);
             // Two letters that changed places.
             if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
                 best = best.min(rows[i - 2][j - 2] + 1);

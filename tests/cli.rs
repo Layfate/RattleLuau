@@ -130,7 +130,10 @@ fn cargo_finds_ownership_errors() {
     contains(&out, "borrow of moved value: `v`");
     contains(&out.replace('\\', "/"), "--> src/a.server.rs:4");
     assert!(!p.has("out"));
-    p.file("src/a.server.rs", "use roblox::*;\nfn main() {\n    let p = Part::new();\n    let q = p.clone();\n    println!(\"{p}{q}\");\n}\n");
+    p.file(
+        "src/a.server.rs",
+        "use roblox::*;\nfn main() {\n    let p = Part::new();\n    let q = p.clone();\n    println!(\"{p}{q}\");\n}\n",
+    );
     p.good(&["build"]);
 }
 
@@ -144,7 +147,10 @@ fn rattle_files_lose_their_contracts() {
     assert!(!p.has("Cargo.toml"));
     contains(&p.read("out/a.server.luau"), "function add(a: number, b: number): number");
     // Lines still fit.
-    p.file("src/a.server.rt", &format!("{add}\nfn main() {{\n    let v = vec![1];\n    drop(v);\n    println!(\"{{v:?}}\");\n}}\n"));
+    p.file(
+        "src/a.server.rt",
+        &format!("{add}\nfn main() {{\n    let v = vec![1];\n    drop(v);\n    println!(\"{{v:?}}\");\n}}\n"),
+    );
     contains(&p.bad(&["build"]).replace('\\', "/"), "--> src/a.server.rt:11");
 }
 

@@ -7,11 +7,8 @@ use crate::types::IntTy;
 
 pub const STD: &str = include_str!("../lib/std.rs");
 
-const ROBLOX: [&str; 3] = [
-    include_str!("../lib/roblox.rs"),
-    include_str!("../lib/roblox_own.rs"),
-    include_str!("../lib/roblox_api.rs"),
-];
+const ROBLOX: [&str; 3] =
+    [include_str!("../lib/roblox.rs"), include_str!("../lib/roblox_own.rs"), include_str!("../lib/roblox_api.rs")];
 
 /// The crate `roblox` for `rustc`, whose functions only have types.
 pub fn roblox_crate() -> String {
@@ -61,7 +58,9 @@ fn fill(body: &str, ty: &str) -> String {
 /// The impls that Rust has for tuples, up to 8 parts.
 pub fn tuples() -> String {
     let mut out = String::from("mod __tuples {\n");
-    out.push_str("use crate::cmp::Ordering; use crate::fmt::{Debug, Formatter}; use crate::hash::{Hash, __Key, __join};\n");
+    out.push_str(
+        "use crate::cmp::Ordering; use crate::fmt::{Debug, Formatter}; use crate::hash::{Hash, __Key, __join};\n",
+    );
     for n in 1..=8 {
         let each = |f: &dyn Fn(usize) -> String| (0..n).map(f).collect::<Vec<_>>().join(" ");
         let all = each(&|i| format!("T{i},"));
@@ -75,21 +74,36 @@ pub fn tuples() -> String {
         let compare = |f: &str, equal: &str| {
             each(&|i| format!("let o = a{i}.{f}(b{i}); if !matches!(o, {equal}) {{ return o; }}"))
         };
-        add("Clone", format!("fn clone(&self) -> Self {{ let ({a}) = self; ({}) }}", each(&|i| format!("a{i}.clone(),"))));
+        add(
+            "Clone",
+            format!("fn clone(&self) -> Self {{ let ({a}) = self; ({}) }}", each(&|i| format!("a{i}.clone(),"))),
+        );
         add("PartialEq", format!("fn eq(&self, other: &Self) -> bool {{ {pair} {same} }}"));
         add("Eq", String::new());
         let steps = compare("partial_cmp", "Some(Ordering::Equal)");
-        add("PartialOrd", format!(
-            "fn partial_cmp(&self, other: &Self) -> Option<Ordering> {{ {pair} {steps} Some(Ordering::Equal) }}"
-        ));
+        add(
+            "PartialOrd",
+            format!(
+                "fn partial_cmp(&self, other: &Self) -> Option<Ordering> {{ {pair} {steps} Some(Ordering::Equal) }}"
+            ),
+        );
         let steps = compare("cmp", "Ordering::Equal");
         add("Ord", format!("fn cmp(&self, other: &Self) -> Ordering {{ {pair} {steps} Ordering::Equal }}"));
-        add("Hash", format!("fn __key(&self) -> __Key {{ let ({a}) = self; __join(&[{}]) }}", each(&|i| format!("a{i}.__key(),"))));
+        add(
+            "Hash",
+            format!(
+                "fn __key(&self) -> __Key {{ let ({a}) = self; __join(&[{}]) }}",
+                each(&|i| format!("a{i}.__key(),"))
+            ),
+        );
         add("Default", format!("fn default() -> Self {{ ({}) }}", each(&|i| format!("T{i}::default(),"))));
-        add("Debug", format!(
-            "fn fmt(&self, f: &mut Formatter) -> crate::fmt::Result {{ let ({a}) = self; f.debug_tuple(\"\"){}.finish() }}",
-            each(&|i| format!(".field(a{i})"))
-        ));
+        add(
+            "Debug",
+            format!(
+                "fn fmt(&self, f: &mut Formatter) -> crate::fmt::Result {{ let ({a}) = self; f.debug_tuple(\"\"){}.finish() }}",
+                each(&|i| format!(".field(a{i})"))
+            ),
+        );
     }
     out + "}\n"
 }

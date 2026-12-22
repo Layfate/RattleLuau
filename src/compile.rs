@@ -35,8 +35,6 @@ impl Kind {
 
 pub struct Script {
     pub luau: String,
-    /// Every file that went into it.
-    pub files: Vec<PathBuf>,
     /// How many contracts and proofs were skipped.
     pub contracts: usize,
 }
@@ -44,7 +42,6 @@ pub struct Script {
 pub struct Failed {
     /// Messages, ready to show.
     pub errors: Vec<String>,
-    pub files: Vec<PathBuf>,
 }
 
 struct Files {
@@ -110,15 +107,12 @@ fn module_file(folder: &Path, name: &str) -> Option<PathBuf> {
 /// Compiles a script. Messages show paths from `base`. `shared` is the root of
 /// the crate that every script can use.
 pub fn compile(file: &Path, base: &Path, kind: Kind, shared: Option<&Path>) -> std::result::Result<Script, Failed> {
-    let mut files =
-        Files { program: Program::default(), base: base.into(), read: Vec::new(), contracts: 0 };
+    let mut files = Files { program: Program::default(), base: base.into(), read: Vec::new(), contracts: 0 };
     let result = compile_with(&mut files, file, kind, shared);
-    let Files { program, read, contracts, .. } = files;
+    let Files { program, contracts, .. } = files;
     match result {
-        Ok(luau) => Ok(Script { luau, files: read, contracts }),
-        Err(errors) => {
-            Err(Failed { errors: errors.iter().map(|d| program.sources.render(d)).collect(), files: read })
-        }
+        Ok(luau) => Ok(Script { luau, contracts }),
+        Err(errors) => Err(Failed { errors: errors.iter().map(|d| program.sources.render(d)).collect() }),
     }
 }
 
@@ -244,9 +238,15 @@ fn exports(e: &mut Emitter, root: usize) -> Result<String> {
                 crate::ast::PatKind::Path(p) => crate::emit::safe(&p.segs[0].name),
                 _ => format!("a{}", i + 1),
             };
-            let param = if params.contains(&param) || e.is_taken(&param) { format!("{param}_{}", i + 1) } else { param };
-            e.check_data(&ty, To::Any, pat.span)
-                .map_err(|d| Diag { help: Some(format!("{}; or write `pub(crate)` if only this script uses the function", d.help.unwrap_or_default())), ..d })?;
+            let param =
+                if params.contains(&param) || e.is_taken(&param) { format!("{param}_{}", i + 1) } else { param };
+            e.check_data(&ty, To::Any, pat.span).map_err(|d| Diag {
+                help: Some(format!(
+                    "{}; or write `pub(crate)` if only this script uses the function",
+                    d.help.unwrap_or_default()
+                )),
+                ..d
+            })?;
             args.push(format!("rt.arg({}, {param}, {})", crate::luau::quote(&param), e.reader(&ty)?));
             params.push(param);
         }

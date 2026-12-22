@@ -162,7 +162,11 @@ fn build_file(options: &Options) -> Result<Report> {
         let name = full.to_string_lossy().bytes().fold(5381u64, |h, b| h.wrapping_mul(33) ^ b as u64);
         let base = std::env::temp_dir().join(format!("rattleluau-{name:x}"));
         let mut all = Vec::new();
-        for f in fs::read_dir(if folder.as_os_str().is_empty() { Path::new(".") } else { &folder }).into_iter().flatten().flatten() {
+        for f in fs::read_dir(if folder.as_os_str().is_empty() { Path::new(".") } else { &folder })
+            .into_iter()
+            .flatten()
+            .flatten()
+        {
             if is_source(&f.path()) {
                 all.push(folder.join(f.file_name()));
             }
@@ -204,7 +208,8 @@ fn compile_all(jobs: &[Job], base: &Path, shared: Option<&Path>, report: &mut Re
         match result {
             Ok(script) => {
                 if script.contracts > 0 {
-                    contracts.insert(slashes(jobs[i].file.strip_prefix(base).unwrap_or(&jobs[i].file)), script.contracts);
+                    contracts
+                        .insert(slashes(jobs[i].file.strip_prefix(base).unwrap_or(&jobs[i].file)), script.contracts);
                 }
                 out.push(Some(script.luau));
             }
@@ -221,7 +226,9 @@ fn compile_all(jobs: &[Job], base: &Path, shared: Option<&Path>, report: &mut Re
     }
     for (file, n) in contracts {
         let what = if n == 1 { "1 contract was".to_string() } else { format!("{n} contracts were") };
-        report.notes.push(format!("{what} skipped for {file}: Rattle's proofs are about native code, not about this Luau"));
+        report
+            .notes
+            .push(format!("{what} skipped for {file}: Rattle's proofs are about native code, not about this Luau"));
     }
     out
 }
@@ -240,7 +247,9 @@ fn put(base: &Path, to: &Path, text: &str, report: &mut Report) -> Result<()> {
             return Ok(());
         }
         if !is_ours(to) {
-            return Err(format!("{shown} is there already, and RattleLuau didn't write it\n  = help: move it away, or choose another place with `--out`"));
+            return Err(format!(
+                "{shown} is there already, and RattleLuau didn't write it\n  = help: move it away, or choose another place with `--out`"
+            ));
         }
     }
     if let Some(folder) = to.parent() {

@@ -49,18 +49,51 @@ impl To {
 }
 
 const REMOTE: &[&str] = &[
-    "Axes", "BrickColor", "CFrame", "Color3", "ColorSequence", "ColorSequenceKeypoint", "DateTime", "Dictionary",
-    "Faces", "Font", "NumberRange", "NumberSequence", "NumberSequenceKeypoint", "PathWaypoint", "PhysicalProperties",
-    "Ray", "Rect", "Region3", "Region3int16", "UDim", "UDim2", "Variant", "Vector2", "Vector3", "Vector3int16",
+    "Axes",
+    "BrickColor",
+    "CFrame",
+    "Color3",
+    "ColorSequence",
+    "ColorSequenceKeypoint",
+    "DateTime",
+    "Dictionary",
+    "Faces",
+    "Font",
+    "NumberRange",
+    "NumberSequence",
+    "NumberSequenceKeypoint",
+    "PathWaypoint",
+    "PhysicalProperties",
+    "Ray",
+    "Rect",
+    "Region3",
+    "Region3int16",
+    "UDim",
+    "UDim2",
+    "Variant",
+    "Vector2",
+    "Vector3",
+    "Vector3int16",
 ];
 const ATTRIBUTE: &[&str] = &[
-    "BrickColor", "CFrame", "Color3", "ColorSequence", "Font", "NumberRange", "NumberSequence", "Rect", "UDim",
-    "UDim2", "Vector2", "Vector3",
+    "BrickColor",
+    "CFrame",
+    "Color3",
+    "ColorSequence",
+    "Font",
+    "NumberRange",
+    "NumberSequence",
+    "Rect",
+    "UDim",
+    "UDim2",
+    "Vector2",
+    "Vector3",
 ];
 
 /// Whether values of this Roblox type never change, and only depend on what they are made from.
 pub fn is_fixed(name: &str) -> bool {
-    REMOTE.contains(&name) && !matches!(name, "DateTime" | "Dictionary" | "Variant" | "BrickColor") || name == "TweenInfo"
+    REMOTE.contains(&name) && !matches!(name, "DateTime" | "Dictionary" | "Variant" | "BrickColor")
+        || name == "TweenInfo"
 }
 
 /// Why a type can't go somewhere, and what to do.
@@ -105,13 +138,22 @@ impl Emitter<'_> {
         let prog = self.prog();
         let shown = prog.show(ty);
         let flat = to == To::Attribute;
-        let no_tables = || refuse(shown.clone(), "attributes hold numbers, text, `bool` and Roblox's own types; use `json_encode` for the rest");
+        let no_tables = || {
+            refuse(
+                shown.clone(),
+                "attributes hold numbers, text, `bool` and Roblox's own types; use `json_encode` for the rest",
+            )
+        };
         match ty {
             Ty::Int(_) | Ty::F32 | Ty::F64 | Ty::Bool | Ty::Char | Ty::Str => Ok(()),
             Ty::Ref(false, of) => self.can_go(of, to, seen),
             Ty::Ref(true, _) => refuse(shown, "send the value itself, not a `&mut` to it"),
             Ty::Tuple(all) if all.is_empty() => {
-                if to.spreads() { Ok(()) } else { refuse(shown, "`()` holds nothing to keep") }
+                if to.spreads() {
+                    Ok(())
+                } else {
+                    refuse(shown, "`()` holds nothing to keep")
+                }
             }
             Ty::Tuple(_) | Ty::Array(..) | Ty::Slice(_) if flat => no_tables(),
             Ty::Tuple(all) => self.can_go_list(all, to, seen),
@@ -122,7 +164,10 @@ impl Emitter<'_> {
                 if matches!(def.kind, AdtKind::Class(_)) {
                     return match to {
                         To::Remote | To::Any | To::Args => Ok(()),
-                        _ => refuse(shown, "an instance can't be stored: keep its name, or what is needed to make it again"),
+                        _ => refuse(
+                            shown,
+                            "an instance can't be stored: keep its name, or what is needed to make it again",
+                        ),
                     };
                 }
                 if def.native {
@@ -156,7 +201,10 @@ impl Emitter<'_> {
                                 || matches!(&args[0], Ty::Adt(id, _) if prog.is_adt(&args[0], "String")
                                     || prog.adts[*id].is_units() && !prog.adts[*id].native);
                             if name == "HashMap" && !text {
-                                return refuse(shown, "only maps with text keys arrive whole: use `HashMap<String, _>`, with `id.to_string()`");
+                                return refuse(
+                                    shown,
+                                    "only maps with text keys arrive whole: use `HashMap<String, _>`, with `id.to_string()`",
+                                );
                             }
                             if name == "HashSet" && !self.is_simple_key(&args[0]) {
                                 return refuse(shown, "send a `Vec` instead");
@@ -179,7 +227,9 @@ impl Emitter<'_> {
                 for v in &def.variants {
                     let mut fields = Vec::new();
                     for (_, t) in &v.fields {
-                        fields.push(self.norm(&subst.ty(t)).map_err(|d| Refusal { what: shown.clone(), help: d.message })?);
+                        fields.push(
+                            self.norm(&subst.ty(t)).map_err(|d| Refusal { what: shown.clone(), help: d.message })?,
+                        );
                     }
                     if v.ctor == Ctor::Tuple && def.kind == AdtKind::Struct {
                         self.can_go_list(&fields, to, seen)?;
@@ -199,7 +249,10 @@ impl Emitter<'_> {
     fn can_go_list(&mut self, all: &[Ty], to: To, seen: &mut Vec<Ty>) -> std::result::Result<(), Refusal> {
         for (i, t) in all.iter().enumerate() {
             if i + 1 < all.len() && self.is_nullable(t) {
-                return refuse(self.prog().show(t), "a list can't have a gap: put it last, or use a struct with named fields");
+                return refuse(
+                    self.prog().show(t),
+                    "a list can't have a gap: put it last, or use a struct with named fields",
+                );
             }
             self.can_go(t, to, seen)?;
         }
@@ -208,7 +261,10 @@ impl Emitter<'_> {
 
     fn can_go_items(&mut self, of: &Ty, to: To, seen: &mut Vec<Ty>) -> std::result::Result<(), Refusal> {
         if self.is_nullable(of) {
-            return refuse(self.prog().show(of), "a list or a map can't hold `None` there: use an enum, or leave such items out");
+            return refuse(
+                self.prog().show(of),
+                "a list or a map can't hold `None` there: use an enum, or leave such items out",
+            );
         }
         self.can_go(of, to, seen)
     }
@@ -283,7 +339,9 @@ impl Emitter<'_> {
                 }
                 if self.is_library(def.module) {
                     match name {
-                        "Option" => return Ok(format!("\treturn if x == nil then nil else {}(x)\n", self.reader(&args[0])?)),
+                        "Option" => {
+                            return Ok(format!("\treturn if x == nil then nil else {}(x)\n", self.reader(&args[0])?));
+                        }
                         "Vec" => return Ok(format!("\treturn rt.read_list(x, {})\n", self.reader(&args[0])?)),
                         "HashMap" => {
                             let (key, value) = (self.reader(&args[0])?, self.reader(&args[1])?);
@@ -327,7 +385,10 @@ impl Emitter<'_> {
                     }
                 }
                 if is_enum {
-                    out.push_str(&format!("\tend\n\treturn rt.bad(x.tag, {})\n", quote(&format!("a variant of `{name}`"))));
+                    out.push_str(&format!(
+                        "\tend\n\treturn rt.bad(x.tag, {})\n",
+                        quote(&format!("a variant of `{name}`"))
+                    ));
                 }
                 Ok(out)
             }
@@ -443,7 +504,8 @@ impl Emitter<'_> {
                     for (i, (_, t)) in variant.fields.iter().enumerate() {
                         let t = self.norm(&subst.ty(t))?;
                         if let Some(write) = self.writer(&t)? {
-                            let key = self.field_name(*id, v, i).map_or_else(|| format!("[{}]", i + 1), |k| format!(".{k}"));
+                            let key =
+                                self.field_name(*id, v, i).map_or_else(|| format!("[{}]", i + 1), |k| format!(".{k}"));
                             lines.push(format!("out{key} = {write}(x{key})\n"));
                         }
                     }

@@ -90,7 +90,10 @@ fn main() -> ExitCode {
                     for file in files {
                         println!("created {}/{file}", folder.display());
                     }
-                    println!("\nNext:\n  cd {}\n  rattleluau watch\n  rojo serve   (in another terminal)", folder.display());
+                    println!(
+                        "\nNext:\n  cd {}\n  rattleluau watch\n  rojo serve   (in another terminal)",
+                        folder.display()
+                    );
                 }
                 Err(why) => return fail(&why),
             }
@@ -167,7 +170,7 @@ fn times(path: &Path) -> Vec<(PathBuf, Option<SystemTime>)> {
 fn watch(options: &Options) {
     loop {
         let seen = times(&options.path);
-        once(options);
+        let _ = once(options);
         eprintln!("waiting for changes; press Ctrl+C to stop\n");
         while times(&options.path) == seen {
             std::thread::sleep(Duration::from_millis(200));

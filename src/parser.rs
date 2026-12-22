@@ -218,8 +218,25 @@ impl Parser {
 
     fn attrs(&mut self) -> Result<Vec<Attr>> {
         const IGNORED: &[&str] = &[
-            "allow", "warn", "deny", "expect", "forbid", "inline", "must_use", "doc", "repr", "cold", "rustfmt",
-            "clippy", "non_exhaustive", "track_caller", "deprecated", "total", "never_panics", "partial", "unconfined",
+            "allow",
+            "warn",
+            "deny",
+            "expect",
+            "forbid",
+            "inline",
+            "must_use",
+            "doc",
+            "repr",
+            "cold",
+            "rustfmt",
+            "clippy",
+            "non_exhaustive",
+            "track_caller",
+            "deprecated",
+            "total",
+            "never_panics",
+            "partial",
+            "unconfined",
             "automatically_derived",
         ];
         let mut out = Vec::new();
@@ -246,10 +263,10 @@ impl Parser {
         let lo = self.span();
         // `pub(crate)` counts as private: it only matters for what a ModuleScript returns.
         let is_open = self.is_kw("pub") && !self.nth_is(1, "(");
-        let is_pub = self.visibility()?;
+        self.visibility()?;
         let skipped = attrs.iter().any(|a| matches!(&*a.name, "test" | "cfg"));
         let saved = std::mem::take(&mut self.scopes);
-        let (name, kind) = self.item_kind(is_pub)?;
+        let (name, kind) = self.item_kind()?;
         let scopes = std::mem::replace(&mut self.scopes, saved);
         let item = Item { attrs, is_pub: is_open, name, kind, span: lo.to(self.prev()), scopes };
         Ok((!skipped).then_some(item))
@@ -279,7 +296,7 @@ impl Parser {
         }
     }
 
-    fn item_kind(&mut self, is_pub: bool) -> Result<(Name, ItemKind)> {
+    fn item_kind(&mut self) -> Result<(Name, ItemKind)> {
         let span = self.span();
         let Tok::Ident(word) = self.tok().clone() else { return self.expected("an item, such as `fn` or `struct`") };
         match &*word {
@@ -289,7 +306,7 @@ impl Parser {
             }
             "const" if self.nth_kw(1, "fn") => {
                 self.bump();
-                self.item_kind(is_pub)
+                self.item_kind()
             }
             "const" | "static" => {
                 self.bump();
@@ -324,12 +341,11 @@ impl Parser {
                 self.expect("{")?;
                 let variants = self.list("}", |p| {
                     let attrs = p.attrs()?;
-                    let span = p.span();
                     let name = p.ident()?;
                     let fields = p.fields()?;
                     let discriminant = if p.eat("=") { Some(Rc::new(p.expr()?)) } else { None };
                     let is_default = attrs.iter().any(|a| &*a.name == "default");
-                    Ok(VariantDecl { name, fields, discriminant, is_default, span })
+                    Ok(VariantDecl { name, fields, discriminant, is_default })
                 })?;
                 Ok((name, ItemKind::Enum(generics, variants)))
             }
@@ -389,7 +405,7 @@ impl Parser {
                 self.bump();
                 let mut out = Vec::new();
                 self.eat("::");
-                self.use_tree(&mut Vec::new(), is_pub, &mut out)?;
+                self.use_tree(&mut Vec::new(), &mut out)?;
                 self.expect(";")?;
                 Ok(("use".into(), ItemKind::Use(out)))
             }
@@ -411,9 +427,8 @@ impl Parser {
                 self.expect("{")?;
                 let mut all = Vec::new();
                 while !self.eat("}") {
-                    let span = self.span();
                     let name = self.ident()?;
-                    all.push(VariantDecl { name, fields: Fields::Unit, discriminant: None, is_default: false, span });
+                    all.push(VariantDecl { name, fields: Fields::Unit, discriminant: None, is_default: false });
                     self.eat(",");
                 }
                 self.expect(")")?;
@@ -431,16 +446,16 @@ impl Parser {
         }
     }
 
-    fn use_tree(&mut self, prefix: &mut Vec<Name>, is_pub: bool, out: &mut Vec<UseDecl>) -> Result<()> {
+    fn use_tree(&mut self, prefix: &mut Vec<Name>, out: &mut Vec<UseDecl>) -> Result<()> {
         let depth = prefix.len();
         let span = self.span();
         loop {
             if self.eat("*") {
-                out.push(UseDecl { path: prefix.clone(), alias: None, is_pub, span: span.to(self.prev()) });
+                out.push(UseDecl { path: prefix.clone(), alias: None, span: span.to(self.prev()) });
                 break;
             }
             if self.eat("{") {
-                self.list("}", |p| p.use_tree(prefix, is_pub, out))?;
+                self.list("}", |p| p.use_tree(prefix, out))?;
                 break;
             }
             let name = self.ident()?;
@@ -449,13 +464,14 @@ impl Parser {
                 continue;
             }
             // `a::b::{self}` names `b` itself.
-            let last = if &*name == "self" && !prefix.is_empty() { prefix[prefix.len() - 1].clone() } else { name.clone() };
+            let last =
+                if &*name == "self" && !prefix.is_empty() { prefix[prefix.len() - 1].clone() } else { name.clone() };
             let mut path = prefix.clone();
             if last == name {
                 path.push(name);
             }
             let alias = if self.eat_kw("as") { self.ident()? } else { last };
-            out.push(UseDecl { path, alias: Some(alias), is_pub, span: span.to(self.prev()) });
+            out.push(UseDecl { path, alias: Some(alias), span: span.to(self.prev()) });
             break;
         }
         prefix.truncate(depth);
@@ -508,7 +524,7 @@ impl Parser {
             } else {
                 self.eat_kw("const");
                 if self.is_kw("unsafe") || self.is_kw("async") {
-                    self.item_kind(false)?;
+                    self.item_kind()?;
                 }
                 if !self.is_kw("fn") {
                     return self.expected("`fn`, `type` or `const`");
@@ -593,7 +609,6 @@ impl Parser {
             return Ok(generics);
         }
         let params = self.list(">", |p| {
-            let span = p.span();
             if matches!(p.tok(), Tok::Lifetime(_)) {
                 p.bump();
                 if p.eat(":") {
@@ -614,7 +629,7 @@ impl Parser {
                 }
             }
             let default = if p.eat("=") { Some(p.ty_arg()?) } else { None };
-            Ok(Some(GenericParam { name, is_const, bounds, default, span }))
+            Ok(Some(GenericParam { name, is_const, bounds, default }))
         })?;
         generics.params = params.into_iter().flatten().collect();
         Ok(generics)
@@ -1073,10 +1088,14 @@ impl Parser {
 
     fn starts_expr(&self) -> bool {
         match self.tok() {
-            Tok::Punct(p) => matches!(*p, "(" | "[" | "-" | "!" | "*" | "&" | "&&" | "|" | "||" | "<")
-                || (*p == "{" && !self.no_struct),
-            Tok::Ident(w) => !KEYWORDS.contains(&&**w)
-                || matches!(&**w, "if" | "match" | "loop" | "true" | "false" | "move" | "return"),
+            Tok::Punct(p) => {
+                matches!(*p, "(" | "[" | "-" | "!" | "*" | "&" | "&&" | "|" | "||" | "<")
+                    || (*p == "{" && !self.no_struct)
+            }
+            Tok::Ident(w) => {
+                !KEYWORDS.contains(&&**w)
+                    || matches!(&**w, "if" | "match" | "loop" | "true" | "false" | "move" | "return")
+            }
             Tok::Eof => false,
             _ => true,
         }
@@ -1364,11 +1383,12 @@ impl Parser {
             }
             "return" => {
                 self.bump();
-                let value = if self.starts_expr() || (self.is("{") && !self.no_struct) { Some(self.expr()?) } else { None };
+                let value =
+                    if self.starts_expr() || (self.is("{") && !self.no_struct) { Some(self.expr()?) } else { None };
                 Ok(self.finish(lo, ExprKind::Return(value)))
             }
             "unsafe" | "async" => {
-                self.item_kind(false)?;
+                self.item_kind()?;
                 self.expected("an expression")
             }
             "const" if self.nth_is(1, "{") => {
@@ -1494,9 +1514,26 @@ impl Parser {
 
     fn macro_call(&mut self) -> Result<Expr> {
         const KNOWN: &[&str] = &[
-            "println", "print", "eprintln", "eprint", "format", "panic", "assert", "assert_eq", "assert_ne",
-            "debug_assert", "debug_assert_eq", "debug_assert_ne", "unreachable", "todo", "unimplemented", "write",
-            "writeln", "luau", "format_args", "concat",
+            "println",
+            "print",
+            "eprintln",
+            "eprint",
+            "format",
+            "panic",
+            "assert",
+            "assert_eq",
+            "assert_ne",
+            "debug_assert",
+            "debug_assert_eq",
+            "debug_assert_ne",
+            "unreachable",
+            "todo",
+            "unimplemented",
+            "write",
+            "writeln",
+            "luau",
+            "format_args",
+            "concat",
         ];
         let lo = self.span();
         let name = self.ident()?;
@@ -1524,10 +1561,14 @@ impl Parser {
         }
         if !KNOWN.contains(&&*name) {
             let near = crate::program::closest(&name, KNOWN.iter().copied().filter(|n| *n != "luau"));
-            return Err(Diag::new(lo.to(self.prev()), format!("RattleLuau doesn't know the macro `{name}!`")).help(match near {
-                Some(near) => format!("did you mean `{near}!`?"),
-                None => "it has the usual ones, such as `println!`, `format!`, `vec!`, `assert!` and `matches!`".into(),
-            }));
+            return Err(Diag::new(lo.to(self.prev()), format!("RattleLuau doesn't know the macro `{name}!`")).help(
+                match near {
+                    Some(near) => format!("did you mean `{near}!`?"),
+                    None => {
+                        "it has the usual ones, such as `println!`, `format!`, `vec!`, `assert!` and `matches!`".into()
+                    }
+                },
+            ));
         }
         let saved = std::mem::replace(&mut self.no_struct, false);
         let args = self.list(close, |p| {

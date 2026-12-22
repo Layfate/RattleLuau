@@ -250,9 +250,8 @@ fn is_path(s: &str) -> bool {
 /// `if a then true else b` and the like, as `a or b`.
 fn as_logic(cond: &V, yes: &V, no: &V) -> Option<V> {
     let eff = cond.eff.max(yes.eff).max(no.eff);
-    let join = |a: &V, word: &str, b: &V, level| {
-        V::new(format!("{} {word} {}", a.at(level), b.at(level + 1)), level, eff)
-    };
+    let join =
+        |a: &V, word: &str, b: &V, level| V::new(format!("{} {word} {}", a.at(level), b.at(level + 1)), level, eff);
     Some(match (&*yes.s, &*no.s) {
         ("true", "false") => cond.clone(),
         ("false", "true") => negate(cond),
@@ -459,9 +458,7 @@ impl Facts {
             Kind::Borrow(true, place) => (true, place),
             _ => (false, on),
         };
-        if direct
-            && let PatKind::Bind { local, by_ref: None, sub: None } = &pat.kind
-        {
+        if direct && let PatKind::Bind { local, by_ref: None, sub: None } = &pat.kind {
             if locals[*local].mutable || em.is_table(&place.ty) {
                 return false;
             }
@@ -519,8 +516,13 @@ fn binds_in(pat: &Pat, out: &mut Vec<LocalId>) {
 impl<'e, 'a> FnCx<'e, 'a> {
     pub fn new(e: &'e mut Emitter<'a>, body: &mut Body) -> Result<FnCx<'e, 'a>> {
         let n = body.locals.len();
-        let mut facts =
-            Facts { uses: vec![0; n], boxed: vec![false; n], assigned: vec![false; n], stands: vec![None; n], only_in: Owners::find(body) };
+        let mut facts = Facts {
+            uses: vec![0; n],
+            boxed: vec![false; n],
+            assigned: vec![false; n],
+            stands: vec![None; n],
+            only_in: Owners::find(body),
+        };
         facts.scan(&body.value, e, &body.locals)?;
         Ok(FnCx {
             e,
@@ -907,8 +909,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 Place { fresh: of.fresh, ..Place::new(Base::Slot(t, key)) }
             }
             Kind::Index(base, i) => {
-                let both =
-                    self.in_order(2, &mut |c, n| if n == 0 { c.read(base) } else { c.value(i) })?;
+                let both = self.in_order(2, &mut |c, n| if n == 0 { c.read(base) } else { c.value(i) })?;
                 let [t, i] = <[V; 2]>::try_from(both).expect("two operands");
                 let slots = self.e.is_nullable(&e.ty) as u32;
                 Place { slots, ..Place::new(Base::Slot(t, Key::Elem(i))) }
@@ -1219,14 +1220,15 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 _ => V::new(format!("rt.neg_{}({})", t.name(), v.s), prec::PATH, v.eff.max(Eff::Fail)),
             },
             (Un::Neg, _) => V::new(format!("-{}", v.at(prec::POW)), prec::UNARY, v.eff),
-            (Un::Not, Ty::Int(t)) if t.signed() => {
-                V::new(format!("-1 - {}", v.at(prec::MUL)), prec::ADD, v.eff)
-            }
+            (Un::Not, Ty::Int(t)) if t.signed() => V::new(format!("-1 - {}", v.at(prec::MUL)), prec::ADD, v.eff),
             (Un::Not, Ty::Int(t)) => match t.small_bits() {
                 Some(_) => V::new(format!("{} - {}", t.range().1, v.at(prec::MUL)), prec::ADD, v.eff),
                 None => {
-                    return Err(Diag::new(span, format!("Luau numbers can't hold what `!` gives for a `{}`", t.name()))
-                        .help("use a `u32`, or clear bits with `x - (x & mask)`"));
+                    return Err(Diag::new(
+                        span,
+                        format!("Luau numbers can't hold what `!` gives for a `{}`", t.name()),
+                    )
+                    .help("use a `u32`, or clear bits with `x - (x & mask)`"));
                 }
             },
             _ => bail!(span, "RattleLuau can't use this operator here"),
@@ -1338,7 +1340,13 @@ impl<'e, 'a> FnCx<'e, 'a> {
                             Some(_) if !t.signed() => call(f.into(), &a, &b, eff),
                             Some(bits) => {
                                 // `bit32` reads a negative number as its two's complement.
-                                let whole = |v: &V| if v.num.is_some_and(|n| n >= 0) { v.s.clone() } else { format!("{} % 4294967296", v.at(prec::MUL)) };
+                                let whole = |v: &V| {
+                                    if v.num.is_some_and(|n| n >= 0) {
+                                        v.s.clone()
+                                    } else {
+                                        format!("{} % 4294967296", v.at(prec::MUL))
+                                    }
+                                };
                                 let text = format!("rt.wrap({f}({}, {}), {bits}, true)", whole(&a), whole(&b));
                                 V::new(text, prec::PATH, eff)
                             }
@@ -1362,7 +1370,8 @@ impl<'e, 'a> FnCx<'e, 'a> {
                     a = self.spill(a, "left");
                     b = self.spill(b, "right");
                 }
-                let pair = |word: &str, level: u8| V::new(format!("{} {word} {}", a.at(level), b.at(level)), level, eff);
+                let pair =
+                    |word: &str, level: u8| V::new(format!("{} {word} {}", a.at(level), b.at(level)), level, eff);
                 Ok(match op {
                     BinOp::BitAnd => pair("and", prec::AND),
                     BinOp::BitOr => pair("or", prec::OR),
@@ -1401,9 +1410,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
                     call(format!("rt.to_wide({}, {})", v.s, t.signed()), Eff::Fail)
                 }
             }
-            (Ty::Bool, Ty::Int(_)) => {
-                V::new(format!("(if {} then 1 else 0)", v.s), prec::PATH, v.eff)
-            }
+            (Ty::Bool, Ty::Int(_)) => V::new(format!("(if {} then 1 else 0)", v.s), prec::PATH, v.eff),
             (Ty::Char, Ty::Int(t)) => {
                 let code = format!("utf8.codepoint({})", v.s);
                 match t.small_bits() {
@@ -1831,12 +1838,11 @@ impl<'e, 'a> FnCx<'e, 'a> {
         let sorted = order.windows(2).all(|w| w[0] < w[1]);
         let risky = order.iter().collect::<HashSet<_>>().into_iter().filter(|i| all[**i].eff >= Eff::Fail).count();
         let mut last = None;
-        for i in 0..all.len() {
+        for (i, v) in all.iter().enumerate() {
             let times = order.iter().filter(|j| **j == i).count();
             if times == 0 {
                 continue;
             }
-            let v = &all[i];
             let again = times > 1 && !v.repeats();
             if again || (v.eff >= Eff::Fail && ((lazy && times > 0) || (!sorted && risky > 1))) {
                 last = Some(i);
@@ -1868,11 +1874,11 @@ impl<'e, 'a> FnCx<'e, 'a> {
             prog.mods[prog.fns[g.id].module].root == prog.root("std")
         };
         // Roblox's own values, such as `Vector3`, never change.
-        let makes_value = matches!(ty, Ty::Adt(..)) && self.is_fixed(ty) && inputs.iter().all(|t| self.is_fixed(t.strip_refs()));
+        let makes_value =
+            matches!(ty, Ty::Adt(..)) && self.is_fixed(ty) && inputs.iter().all(|t| self.is_fixed(t.strip_refs()));
         let most = order.iter().map(|i| all[*i].eff).max().unwrap_or(Eff::Const);
-        let calm = |t: &Ty| {
-            !t.any(&mut |t| matches!(t, Ty::Ref(true, _) | Ty::Fn(..)) || self.e.prog().is_adt(t, "Iter"))
-        };
+        let calm =
+            |t: &Ty| !t.any(&mut |t| matches!(t, Ty::Ref(true, _) | Ty::Fn(..)) || self.e.prog().is_adt(t, "Iter"));
         let eff = if *ty == Ty::Never {
             Eff::Effect
         } else if is_pure(&plain) {
@@ -2023,8 +2029,11 @@ impl<'e, 'a> FnCx<'e, 'a> {
                     Ty::Dyn(..) => format!("{}.self == {}.self", a.at(prec::PATH), b.at(prec::PATH)),
                     ty if self.e.is_table(&ty) => format!("{} == {}", a.at(prec::LITERAL), b.at(prec::LITERAL)),
                     ty => {
-                        return Err(Diag::new(span, format!("RattleLuau can't tell two `Rc<{}>`s apart", prog.show(&ty)))
-                            .help("Luau has no pointers to plain values: put it in a struct"));
+                        return Err(Diag::new(
+                            span,
+                            format!("RattleLuau can't tell two `Rc<{}>`s apart", prog.show(&ty)),
+                        )
+                        .help("Luau has no pointers to plain values: put it in a struct"));
                     }
                 }
             }
@@ -2070,7 +2079,8 @@ impl<'e, 'a> FnCx<'e, 'a> {
                                 return Ok(format!("table.unpack({whole}, 1, {})", all.len()));
                             }
                         };
-                        let write = |(text, w): (String, Option<String>)| w.map_or(text.clone(), |w| format!("{w}({text})"));
+                        let write =
+                            |(text, w): (String, Option<String>)| w.map_or(text.clone(), |w| format!("{w}({text})"));
                         parts.into_iter().zip(writers).map(write).collect::<Vec<_>>().join(", ")
                     }
                     _ => match self.e.writer(&ty)? {
@@ -2114,7 +2124,8 @@ impl<'e, 'a> FnCx<'e, 'a> {
         let place = match &*args[0].kind {
             Kind::Borrow(true, of) => self.place(of)?,
             _ => {
-                let to = Expr { ty: args[0].ty.strip_refs().clone(), span, kind: Box::new(Kind::Deref(args[0].clone())) };
+                let to =
+                    Expr { ty: args[0].ty.strip_refs().clone(), span, kind: Box::new(Kind::Deref(args[0].clone())) };
                 self.place(&to)?
             }
         };
@@ -2493,9 +2504,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
                     && arms.len() <= 3
                     && arms.len() > 1
                     && self.is_simple(on)
-                    && arms.iter().all(|a| {
-                        a.guard.is_none() && self.is_simple(&a.body) && !has_choice(&a.body)
-                    })
+                    && arms.iter().all(|a| a.guard.is_none() && self.is_simple(&a.body) && !has_choice(&a.body))
             }
             _ => false,
         }
@@ -2890,11 +2899,8 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 let prog = self.e.prog();
                 let def = &prog.adts[*adt];
                 let v = self.read_place(place, &pat.ty)?;
-                let name = if def.is_units() {
-                    self.e.unit_text(*adt, *variant)
-                } else {
-                    quote(&def.variants[*variant].name)
-                };
+                let name =
+                    if def.is_units() { self.e.unit_text(*adt, *variant) } else { quote(&def.variants[*variant].name) };
                 if *adt == prog.adt("Option") {
                     let test = if *variant == 0 { "==" } else { "~=" };
                     // The place's own value says whether it is `nil`, whatever is in it.
@@ -3011,8 +3017,11 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 continue;
             }
             if by_ref == Some(true) && !self.e.is_table(&ty) {
-                return Err(Diag::new(span, "RattleLuau can't change a variable that comes from one of several places")
-                    .help("write an arm for each pattern"));
+                return Err(Diag::new(
+                    span,
+                    "RattleLuau can't change a variable that comes from one of several places",
+                )
+                .help("write an arm for each pattern"));
             }
             let mut v = String::new();
             for (i, (cond, ..)) in choices.iter().enumerate() {
@@ -3052,11 +3061,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 self.how[id] = How::At(Place::new(base));
                 continue;
             }
-            let mut v = if refers {
-                self.mut_ref(&b.place, &b.ty)?
-            } else {
-                self.read_place(&b.place, &b.ty)?
-            };
+            let mut v = if refers { self.mut_ref(&b.place, &b.ty)? } else { self.read_place(&b.place, &b.ty)? };
             if b.by_ref.is_none() && !b.place.fresh && self.e.needs_copy(&b.ty) {
                 v = self.copy(v, &ty, Span::default())?;
             }

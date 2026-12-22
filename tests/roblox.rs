@@ -14,7 +14,8 @@ fn luau() -> String {
 }
 
 fn build(file: &Path) -> Result<String, String> {
-    let out = Command::new(env!("CARGO_BIN_EXE_rattleluau")).args(["build", "--fast", "-o", "-"]).arg(file).output().unwrap();
+    let out =
+        Command::new(env!("CARGO_BIN_EXE_rattleluau")).args(["build", "--fast", "-o", "-"]).arg(file).output().unwrap();
     let text = |b: &[u8]| String::from_utf8_lossy(b).replace("\r\n", "\n");
     if out.status.success() { Ok(text(&out.stdout)) } else { Err(text(&out.stderr)) }
 }
@@ -162,7 +163,8 @@ fn every_call_fits_the_api() {
         }
         if fns.last() != Some(&class) {
             let is_service = head.starts_with("service()");
-            let get = if is_service { format!("{class}::service()") } else { format!("any::<{class}>(\"any {class}\")") };
+            let get =
+                if is_service { format!("{class}::service()") } else { format!("any::<{class}>(\"any {class}\")") };
             out.push_str(&format!("fn test_{class}() {{\n    let x = {get};\n"));
             fns.push(class.clone());
             if is_service {
@@ -170,7 +172,9 @@ fn every_call_fits_the_api() {
             }
         }
         let (name, rest) = head.split_once('(').unwrap();
-        let (params, ret) = rest.rsplit_once(')').map_or((rest, ""), |(p, r)| if r.is_empty() || r.starts_with(" ->") { (p, r) } else { (rest, "") });
+        let (params, ret) = rest
+            .rsplit_once(')')
+            .map_or((rest, ""), |(p, r)| if r.is_empty() || r.starts_with(" ->") { (p, r) } else { (rest, "") });
         // A `)` in the result's type belongs to it.
         let (params, ret) = match rest.split_once(") -> ") {
             Some((p, r)) => (p, r),
@@ -178,16 +182,17 @@ fn every_call_fits_the_api() {
         };
         let params = split(params);
         let of_self = params.first() == Some(&"&self");
-        let args: Option<Vec<String>> = params
-            .iter()
-            .skip(of_self as usize)
-            .map(|p| sample(p.split_once(": ").unwrap().1, &enums))
-            .collect();
+        let args: Option<Vec<String>> =
+            params.iter().skip(of_self as usize).map(|p| sample(p.split_once(": ").unwrap().1, &enums)).collect();
         let Some(args) = args else {
             skipped.push(format!("{class}.{head}"));
             continue;
         };
-        let call = if of_self { format!("x.{name}({})", args.join(", ")) } else { format!("{class}::{name}({})", args.join(", ")) };
+        let call = if of_self {
+            format!("x.{name}({})", args.join(", "))
+        } else {
+            format!("{class}::{name}({})", args.join(", "))
+        };
         let call = match ret.strip_prefix("Signal<") {
             Some(of) => {
                 let n = split(of.trim_end_matches('>').trim_start_matches('(').trim_end_matches(')')).len();
@@ -207,7 +212,12 @@ fn every_call_fits_the_api() {
     std::fs::write(&file, out).unwrap();
     let script = build(&file).unwrap_or_else(|why| panic!("{}", why.lines().take(60).collect::<Vec<_>>().join("\n")));
     let got = play("every_call", &format!("MAKE_RESULTS = true\n{script}"), "");
-    assert!(got.is_empty(), "{} problems:\n{}", got.lines().count(), got.lines().take(80).collect::<Vec<_>>().join("\n"));
+    assert!(
+        got.is_empty(),
+        "{} problems:\n{}",
+        got.lines().count(),
+        got.lines().take(80).collect::<Vec<_>>().join("\n")
+    );
     assert!(skipped.is_empty(), "not called:\n{}", skipped.join("\n"));
     println!("{calls} calls");
     assert!(calls > 6000, "only {calls} calls");

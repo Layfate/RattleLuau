@@ -57,7 +57,6 @@ pub struct GenericParam {
     pub is_const: bool,
     pub bounds: Vec<Path>,
     pub default: Option<TyAst>,
-    pub span: Span,
 }
 
 #[derive(Clone, Debug)]
@@ -105,7 +104,6 @@ pub struct UseDecl {
     pub path: Vec<Name>,
     /// `None` for a glob.
     pub alias: Option<Name>,
-    pub is_pub: bool,
     pub span: Span,
 }
 
@@ -122,7 +120,6 @@ pub struct VariantDecl {
     pub fields: Fields,
     pub discriminant: Option<Rc<Expr>>,
     pub is_default: bool,
-    pub span: Span,
 }
 
 #[derive(Clone, Debug)]
@@ -234,7 +231,13 @@ pub struct Block {
 
 #[derive(Clone, Debug)]
 pub enum Stmt {
-    Let { pat: Pat, ty: Option<TyAst>, init: Option<Expr>, els: Option<Block>, span: Span },
+    Let {
+        pat: Pat,
+        ty: Option<TyAst>,
+        init: Option<Expr>,
+        els: Option<Block>,
+        span: Span,
+    },
     /// The flag says whether a `;` follows.
     Expr(Expr, bool),
 }
@@ -256,7 +259,13 @@ pub enum ExprKind {
     AssignOp(BinOp, Expr, Expr),
     Borrow(bool, Expr),
     Call(Expr, Vec<Expr>),
-    Method { recv: Expr, name: Name, name_span: Span, targs: Vec<TyAst>, args: Vec<Expr> },
+    Method {
+        recv: Expr,
+        name: Name,
+        name_span: Span,
+        targs: Vec<TyAst>,
+        args: Vec<Expr>,
+    },
     Field(Expr, Name, Span),
     Index(Expr, Expr),
     Range(Option<Expr>, Option<Expr>, bool),
@@ -275,7 +284,12 @@ pub enum ExprKind {
     Break(Option<Name>, Option<Expr>),
     Continue(Option<Name>),
     Return(Option<Expr>),
-    Closure { params: Vec<(Pat, Option<TyAst>)>, ret: Option<TyAst>, body: Expr, is_move: bool },
+    Closure {
+        params: Vec<(Pat, Option<TyAst>)>,
+        ret: Option<TyAst>,
+        body: Expr,
+        is_move: bool,
+    },
     Cast(Expr, TyAst),
     Try(Expr),
     Macro(Name, Vec<MacroArg>),

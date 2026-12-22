@@ -67,7 +67,8 @@ fn which(text: &str, span: Span) -> Result<Which> {
     if starts && chars.all(|c| c == '_' || c.is_alphanumeric()) {
         return Ok(Which::Named(text.into()));
     }
-    Err(Diag::new(span, format!("`{{{text}}}` isn't a name")).help("only a variable's name goes in the braces; pass anything else after the text"))
+    Err(Diag::new(span, format!("`{{{text}}}` isn't a name"))
+        .help("only a variable's name goes in the braces; pass anything else after the text"))
 }
 
 fn argument(text: &str, next: &mut usize, span: Span) -> Result<Piece> {

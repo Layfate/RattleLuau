@@ -25,7 +25,11 @@ impl Checker<'_> {
         let done = |kind: PatKind, ty: Ty| Ok(Pat { ty, span, kind });
         let peels = !matches!(
             &pat.kind,
-            ast::PatKind::Wild | ast::PatKind::Rest | ast::PatKind::Bind { .. } | ast::PatKind::Ref(_) | ast::PatKind::Or(_)
+            ast::PatKind::Wild
+                | ast::PatKind::Rest
+                | ast::PatKind::Bind { .. }
+                | ast::PatKind::Ref(_)
+                | ast::PatKind::Or(_)
         );
         let peels = peels && !matches!(&pat.kind, ast::PatKind::Path(p) if self.binds(p));
         if peels && let Ty::Ref(m, to) = &ty {
@@ -41,16 +45,11 @@ impl Checker<'_> {
                 let sub = sub.as_ref().map(|p| self.pat(p, &ty, mode)).transpose()?.map(Box::new);
                 self.bind(name, by_ref, *mutable, sub, ty, span)
             }
-            ast::PatKind::Path(path) if self.binds(path) => {
-                self.bind(&path.segs[0].name, mode, false, None, ty, span)
-            }
+            ast::PatKind::Path(path) if self.binds(path) => self.bind(&path.segs[0].name, mode, false, None, ty, span),
             ast::PatKind::Path(path) => {
                 let names: Vec<ast::Name> = path.segs.iter().map(|s| s.name.clone()).collect();
-                let found = if path.qself.is_none() {
-                    self.prog.lookup_names(self.scope.module, &names, true)
-                } else {
-                    None
-                };
+                let found =
+                    if path.qself.is_none() { self.prog.lookup_names(self.scope.module, &names, true) } else { None };
                 let is_const = matches!(found, Some(Binding::Const(_)));
                 if !is_const && let Ok((adt, variant, args)) = self.adt_path(path) {
                     let def = &self.prog.adts[adt].variants[variant];
@@ -145,8 +144,10 @@ impl Checker<'_> {
                         self.s.unify(&ty, &Ty::reference(false, to.clone()));
                         to
                     }
-                    _ => return Err(Diag::new(span, format!("expected `{}`, found a reference", self.show(&ty)))
-                        .help("remove the `&`")),
+                    _ => {
+                        return Err(Diag::new(span, format!("expected `{}`, found a reference", self.show(&ty)))
+                            .help("remove the `&`"));
+                    }
                 };
                 let inner = self.pat(inner, &to, None)?;
                 done(PatKind::Deref(Box::new(inner)), ty)
@@ -169,8 +170,10 @@ impl Checker<'_> {
             ast::PatKind::Slice(all) => {
                 let of = match &ty {
                     Ty::Array(of, _) | Ty::Slice(of) => (**of).clone(),
-                    _ => return Err(Diag::new(span, format!("expected `{}`, found a slice", self.show(&ty)))
-                        .help("match on `.as_slice()`")),
+                    _ => {
+                        return Err(Diag::new(span, format!("expected `{}`, found a slice", self.show(&ty)))
+                            .help("match on `.as_slice()`"));
+                    }
                 };
                 let is_rest = |p: &ast::Pat| match &p.kind {
                     ast::PatKind::Rest => true,
@@ -318,7 +321,9 @@ impl Checker<'_> {
                     self.same(&value.ty.clone(), ty, e.span)?;
                     return Ok(Lit::Int(if negative { -n } else { n }));
                 }
-                return Err(Diag::new(e.span, "RattleLuau can't use this constant in a pattern").help("write the number"));
+                return Err(
+                    Diag::new(e.span, "RattleLuau can't use this constant in a pattern").help("write the number")
+                );
             }
             _ => bail!(e.span, "expected a literal"),
         };

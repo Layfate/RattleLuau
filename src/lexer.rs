@@ -281,9 +281,8 @@ impl<'a> Lexer<'a> {
         let suffix = self.take_while(is_continue).trim_start_matches('_');
         let suffix = (!suffix.is_empty()).then(|| Rc::<str>::from(suffix));
         if let Some(s) = &suffix {
-            const KNOWN: &[&str] = &[
-                "i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64",
-            ];
+            const KNOWN: &[&str] =
+                &["i8", "i16", "i32", "i64", "i128", "isize", "u8", "u16", "u32", "u64", "u128", "usize", "f32", "f64"];
             if !KNOWN.contains(&&**s) {
                 bail!(self.span(from), "`{s}` isn't a number's suffix");
             }
