@@ -847,6 +847,19 @@ does.ServiceProvider = {
 		return service(class)
 	end,
 }
+local closing = {}
+does.DataModel = {
+	BindToClose = function(_, f)
+		table.insert(closing, f)
+	end,
+}
+-- Shuts the server down, as far as scripts can tell.
+function close()
+	for _, f in closing do
+		f()
+	end
+end
+
 game = instance("DataModel")
 game.Name = "Game"
 workspace = service("Workspace")
@@ -929,6 +942,9 @@ function show(...)
 				table.insert(keys, key)
 			end
 			table.sort(keys, function(a, b)
+				if real_type(a) == "number" and real_type(b) == "number" then
+					return a < b
+				end
 				return tostring(a) < tostring(b)
 			end)
 			for _, key in keys do

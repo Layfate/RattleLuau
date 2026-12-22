@@ -50,14 +50,40 @@ fn games() {
             Ok(script) => play(&name, &script, &steps),
             Err(why) => why,
         };
-        let file = format!("{DIR}/{name}.out");
-        if std::env::var("BLESS").is_ok() {
-            std::fs::write(&file, &got).unwrap();
-        } else if got != std::fs::read_to_string(&file).unwrap_or_default().replace("\r\n", "\n") {
-            failed.push(format!("{name} printed:\n{got}"));
-        }
+        failed.extend(differs(&name, &got));
     }
     assert!(failed.is_empty(), "{}", failed.join("\n"));
+}
+
+/// Compares what a game printed with what it should print.
+fn differs(name: &str, got: &str) -> Option<String> {
+    let file = format!("{DIR}/{name}.out");
+    if std::env::var("BLESS").is_ok() {
+        std::fs::write(&file, got).unwrap();
+        return None;
+    }
+    let want = std::fs::read_to_string(&file).unwrap_or_default().replace("\r\n", "\n");
+    (got != want).then(|| format!("{name} printed:\n{got}"))
+}
+
+/// Plays `examples/crystal-mine`, the server and a client together.
+#[test]
+fn the_example_game() {
+    let out = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("crystal-mine");
+    let game = concat!(env!("CARGO_MANIFEST_DIR"), "/examples/crystal-mine");
+    let made = Command::new(env!("CARGO_BIN_EXE_rattleluau"))
+        .args(["build", "--fast", game, "--out"])
+        .arg(&out)
+        .output()
+        .unwrap();
+    assert!(made.status.success(), "{}", String::from_utf8_lossy(&made.stderr));
+    let read = |f: PathBuf| std::fs::read_to_string(f).unwrap();
+    let steps = read(Path::new(DIR).join("crystal-mine.play.luau"));
+    let steps = steps.replace("--[[client]]", &read(out.join("client/main.client.luau")));
+    let got = play("crystal-mine", &read(out.join("server/main.server.luau")), &steps);
+    if let Some(why) = differs("crystal-mine", &got) {
+        panic!("{why}");
+    }
 }
 
 /// Plays the game that `rattleluau new` makes, the server and a client together.

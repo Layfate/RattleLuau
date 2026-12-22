@@ -1,0 +1,92 @@
+25	rocks
+-- before her data has loaded
+the rock doesn't get smaller
+{_0={tag=NotReady} tag=Refused}
+to Ann:	{coins=45 gems={Ruby} pickaxe=0}
+  |	Click a rock to mine it
+  |	Sell 1/20 gems: 20
+  |	Stone pickaxe: 50
+  | leaderstats:	45
+-- mining, selling, upgrading
+to Ann:	{coins=45 gems={Ruby Quartz} pickaxe=0}
+  |	Click a rock to mine it
+  |	Sell 2/20 gems: 25
+  |	Stone pickaxe: 50
+  | leaderstats:	45
+to Ann:	{coins=70 gems={} pickaxe=0}
+  |	Sold for 25 coins
+  |	Sell 0/20 gems: 0
+  |	Stone pickaxe: 50
+  | leaderstats:	70
+to Ann:	{coins=20 gems={} pickaxe=1}
+  |	Stone pickaxe!
+  |	Sell 0/20 gems: 0
+  |	Iron pickaxe: 400
+  | leaderstats:	20
+to Ann:	{coins=20 gems={} pickaxe=1}
+to Ann:	{coins=20 gems={} pickaxe=1}
+  |	You need 380 more coins
+  |	Sell 0/20 gems: 0
+  |	Iron pickaxe: 400
+  | leaderstats:	20
+-- a full bag
+to Ann:	{coins=20 gems={Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz Ruby} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz Ruby Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz Ruby Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz Ruby Quartz Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz Ruby Quartz Quartz Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz Ruby Quartz Quartz Quartz Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz Ruby Quartz Quartz Quartz Quartz Quartz Quartz} pickaxe=1}
+to Ann:	{coins=20 gems={Quartz Quartz Quartz Quartz Ruby Quartz Quartz Ruby Quartz Quartz Quartz Quartz Ruby Quartz Quartz Quartz Quartz Quartz Quartz Quartz} pickaxe=1}
+the rock doesn't get smaller
+  |	Your bag is full: sell your gems
+  |	Sell 20/20 gems: 145
+  |	Iron pickaxe: 400
+  | leaderstats:	20
+to Ann:	{coins=165 gems={} pickaxe=1}
+to Ann:	{coins=165 gems={} pickaxe=1}
+  |	You have nothing to sell
+  |	Sell 0/20 gems: 0
+  |	Iron pickaxe: 400
+  | leaderstats:	165
+-- the rocks grow back
+25	rocks
+-- a client that lies
+false	Shop: bad data: expected the name of a `Request`, got string
+-- data that can't be loaded isn't saved over
+warning:	couldn't load Bob: the data store is down
+Bob is out: Your progress couldn't be loaded. Please join again.
+warning:	couldn't load Cid: coins: expected a whole number that fits `i64`, got string
+Cid is out: Your progress couldn't be loaded. Please join again.
+nil	{coins=many gems={} pickaxe=0}
+-- leaving during the autosave
+to P4:	{coins=0 gems={} pickaxe=0}
+to P5:	{coins=0 gems={} pickaxe=0}
+to P6:	{coins=0 gems={} pickaxe=0}
+to P7:	{coins=0 gems={} pickaxe=0}
+to P8:	{coins=0 gems={} pickaxe=0}
+to P4:	{coins=0 gems={Quartz} pickaxe=0}
+to P4:	{coins=5 gems={} pickaxe=0}
+to P5:	{coins=0 gems={Ruby} pickaxe=0}
+to P5:	{coins=20 gems={} pickaxe=0}
+to P6:	{coins=0 gems={Quartz} pickaxe=0}
+to P6:	{coins=5 gems={} pickaxe=0}
+to P7:	{coins=0 gems={Ruby} pickaxe=0}
+to P7:	{coins=20 gems={} pickaxe=0}
+to P8:	{coins=0 gems={Ruby} pickaxe=0}
+to P8:	{coins=20 gems={} pickaxe=0}
+nobody lost anything
+-- the server stops
+1	saved

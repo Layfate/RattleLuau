@@ -1,0 +1,5 @@
+/.rattleluau
+/target
+/out
+/Cargo.toml
+/Cargo.lock

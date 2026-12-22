@@ -1,0 +1,14 @@
+{
+	"name": "Crystal Mine",
+	"tree": {
+		"$className": "DataModel",
+		"ServerScriptService": {
+			"Game": { "$path": "out/server" }
+		},
+		"StarterPlayer": {
+			"StarterPlayerScripts": {
+				"Game": { "$path": "out/client" }
+			}
+		}
+	}
+}
