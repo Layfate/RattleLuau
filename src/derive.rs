@@ -207,14 +207,14 @@ impl Shape<'_> {
     fn debug_text(&self) -> String {
         let head = "fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result";
         if self.units() {
-            return format!("{head} {{ f.pad(std::__rt::name(self)) }}");
+            return format!("{head} {{ f.write_str(std::__rt::name(self)) }}");
         }
         let mut arms = String::new();
         for v in self.variants {
             let name = if self.is_enum { &*v.name } else { self.name };
             let (start, named) = match v.fields {
                 Fields::Unit => {
-                    let _ = write!(arms, "{} => f.pad(\"{name}\"), ", self.pattern(v, "a_"));
+                    let _ = write!(arms, "{} => f.write_str(\"{name}\"), ", self.pattern(v, "a_"));
                     continue;
                 }
                 Fields::Tuple(_) => ("debug_tuple", false),

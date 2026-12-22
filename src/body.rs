@@ -151,6 +151,26 @@ struct Facts {
     stands: Vec<Option<Option<LocalId>>>,
 }
 
+/// Marks a variable's line that can go if nothing uses the variable.
+const SPARE: char = '\u{1}';
+
+fn tidy(lines: Lines) -> Lines {
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let mut out: Lines = Vec::with_capacity(lines.len());
+    for (i, (depth, line)) in lines.iter().enumerate() {
+        let Some(line) = line.strip_prefix(SPARE) else {
+            out.push((*depth, line.clone()));
+            continue;
+        };
+        let name = line.trim_start_matches("local ").split(' ').next().unwrap_or("");
+        let scope = lines[i + 1..].iter().take_while(|(d, _)| d >= depth);
+        if scope.into_iter().any(|(_, l)| l.split(|c| !is_word(c)).any(|w| w == name)) {
+            out.push((*depth, line.into()));
+        }
+    }
+    out
+}
+
 fn is_ident(s: &str) -> bool {
     s.chars().all(|c| c.is_alphanumeric() || c == '_')
 }
@@ -439,7 +459,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
             ty => format!(": {}", self.e.luau_ty(ty)),
         };
         out.push_str(&format!("function {name}({}){ret}\n", params.join(", ")));
-        out.push_str(&render(&self.out, 0));
+        out.push_str(&render(&tidy(self.out), 0));
         out.push_str("end\n");
         Ok(out)
     }
@@ -448,7 +468,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
     pub fn constant(&mut self, value: &Expr) -> Result<(Lines, V)> {
         self.indent = 0;
         let v = self.value(value)?;
-        Ok((std::mem::take(&mut self.out), v))
+        Ok((tidy(std::mem::take(&mut self.out)), v))
     }
 
     fn tail(&mut self, value: &Expr, output: &Ty) -> Result<()> {
@@ -609,7 +629,11 @@ impl<'e, 'a> FnCx<'e, 'a> {
             return;
         }
         if *ty == Ty::Never {
-            self.discard(v);
+            if matches!(dest, Dest::Return) && v.is_call() {
+                self.push(format!("return {}", v.s));
+            } else {
+                self.discard(v);
+            }
             self.dead = true;
             return;
         }
@@ -835,7 +859,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
 
     /// The value for a look, which may still belong to its place.
     fn read(&mut self, e: &Expr) -> Result<V> {
-        if is_place(e) || matches!(&*e.kind, Kind::Retype(_)) {
+        if is_place(e) || matches!(&*e.kind, Kind::Retype(_) | Kind::Field(..)) {
             let place = self.place(e)?;
             let v = self.read_place(&place, &e.ty)?;
             return Ok(self.settled(e, v));
@@ -861,7 +885,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
     }
 
     fn value_as(&mut self, e: &Expr, name: Option<&str>) -> Result<V> {
-        if is_place(e) || matches!(&*e.kind, Kind::Retype(_)) {
+        if is_place(e) || matches!(&*e.kind, Kind::Retype(_) | Kind::Field(..)) {
             if let Kind::Retype(inner) = &*e.kind
                 && !is_place(inner)
                 && !matches!(&*inner.kind, Kind::Const(_))
@@ -1379,6 +1403,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
             self.how[id] = how;
         }
         let (names, lines) = result?;
+        let lines = tidy(lines);
         let mut text = format!("function({})\n{}end", names.join(", "), render(&lines, 0));
         if lines.is_empty() {
             text = format!("function({}) end", names.join(", "));
@@ -1693,17 +1718,17 @@ impl<'e, 'a> FnCx<'e, 'a> {
         }
         let scope = self.template_scope(g)?;
         let out = self.fill(&parts, &names, &inputs, &all, &scope, ty, span)?;
-        if ty.is_unit() {
-            if !out.trim().is_empty() {
-                self.push(out);
-            }
-            return Ok(V::nil());
-        }
         // One argument as it is.
         if let [Part::Arg(name, Mode::Plain)] = &parts[..]
             && let Some(i) = index(name)
         {
             return Ok(V { owned: false, ..all[i].clone() });
+        }
+        if ty.is_unit() {
+            if !out.trim().is_empty() {
+                self.push(out);
+            }
+            return Ok(V::nil());
         }
         let in_std = {
             let prog = self.e.prog();
@@ -2855,7 +2880,15 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 continue;
             }
             let name = self.declare(id);
+            let calm = v.eff <= Eff::Read && !self.facts.boxed[id];
             self.finish_bind(id, name, v);
+            // A guard may have had the only use.
+            if calm
+                && let Some((_, line)) = self.out.last_mut()
+                && line.starts_with("local ")
+            {
+                line.insert(0, SPARE);
+            }
         }
         Ok(())
     }

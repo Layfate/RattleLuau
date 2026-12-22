@@ -489,7 +489,7 @@ function rt.any_char(chars)
 end
 
 -- The first match at or after a position, as its first and its last byte.
-local function find_from(s, pattern, at)
+local function find_from(s: string, pattern: any, at: number): (any, any)
 	if at > #s + 1 then
 		return nil
 	elseif type(pattern) == "string" then
@@ -562,6 +562,55 @@ function rt.str_split_end(s, pattern)
 	local out = rt.collect(rt.str_split(s, pattern))
 	if out[#out] == "" then
 		table.remove(out)
+	end
+	return rt.iter(out)
+end
+
+function rt.str_rsplitn(s, limit, pattern)
+	local all = rt.collect(rt.str_split(s, pattern))
+	local starts, at = {}, 1
+	local first, last = find_from(s, pattern, 1)
+	for i = 1, #all do
+		starts[i] = at
+		if first then
+			at = last + 1
+			first, last = find_from(s, pattern, after(s, first, last))
+		end
+	end
+	local out = {}
+	for i = #all, 1, -1 do
+		if #out == limit then
+			break
+		end
+		if #out == limit - 1 then
+			table.insert(out, string.sub(s, 1, starts[i] + #all[i] - 1))
+		else
+			table.insert(out, all[i])
+		end
+	end
+	return rt.iter(out)
+end
+
+function rt.str_split_inclusive(s, pattern)
+	local out, start = {}, 1
+	local first, last = find_from(s, pattern, 1)
+	while first do
+		table.insert(out, string.sub(s, start, last))
+		start = last + 1
+		first, last = find_from(s, pattern, after(s, first, last))
+	end
+	if start <= #s then
+		table.insert(out, string.sub(s, start))
+	end
+	return rt.iter(out)
+end
+
+function rt.str_matches(s, pattern)
+	local out = {}
+	local first, last = find_from(s, pattern, 1)
+	while first do
+		table.insert(out, { first - 1, string.sub(s, first, last) })
+		first, last = find_from(s, pattern, after(s, first, last))
 	end
 	return rt.iter(out)
 end
@@ -950,6 +999,37 @@ function rt.next_inclusive(range)
 		return nil
 	end
 	range.start += 1
+	return x
+end
+
+function rt.cbrt(x)
+	local y = math.sign(x) * math.abs(x) ^ (1 / 3)
+	if y == 0 or y - y ~= 0 then
+		return x
+	end
+	return y - (y * y * y - x) / (3 * y * y)
+end
+
+function rt.back_inclusive(range)
+	local x = range.end_
+	if range.start > x then
+		return nil
+	end
+	range.end_ -= 1
+	return x
+end
+
+function rt.back_char(range)
+	local x = range.end_
+	if range.done or range.start > x then
+		return nil
+	end
+	if range.start == x then
+		range.done = true
+	else
+		local code = utf8.codepoint(x) - 1
+		range.end_ = utf8.char(if code == 0xDFFF then 0xD7FF else code)
+	end
 	return x
 end
 

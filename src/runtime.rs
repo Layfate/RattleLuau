@@ -45,7 +45,8 @@ fn helpers() -> Vec<Helper> {
 /// Every name in the text that could be a helper's.
 fn words(text: &str) -> BTreeSet<&str> {
     let is_word = |c: char| c.is_alphanumeric() || c == '_' || c == '.';
-    text.split(|c: char| !is_word(c)).filter(|w| !w.is_empty()).collect()
+    let code = text.lines().filter(|l| !l.trim_start().starts_with("--"));
+    code.flat_map(|l| l.split(|c: char| !is_word(c))).filter(|w| !w.is_empty()).collect()
 }
 
 /// The helpers' code for a script whose own code is `text`.

@@ -880,9 +880,9 @@ impl<'a> Checker<'a> {
                 }
             }
             // `String::len` and `Vec::len` are the text's and the slice's.
-            at = match &ty {
-                Ty::Adt(..) => self.deref_ty(&ty).map(|(to, _)| to),
-                _ => None,
+            at = match self.prog.is_adt(&ty, "String") || self.prog.is_adt(&ty, "Vec") {
+                true => self.deref_ty(&ty).map(|(to, _)| to),
+                false => None,
             };
         }
         let mut candidates = Vec::new();
@@ -901,6 +901,9 @@ impl<'a> Checker<'a> {
             return self.trait_val(&this, &tr.clone(), seg, targs);
         }
         let mut diag = Diag::new(seg.span, format!("`{}` has nothing named `{name}`", self.show(&this)));
+        if let Some(why) = self.why_not(&this, name) {
+            return Err(diag.help(why));
+        }
         let mut known: Vec<Name> = Vec::new();
         if let Ty::Adt(id, _) = &this {
             known.extend(self.prog.adts[*id].variants.iter().map(|v| v.name.clone()));
@@ -910,6 +913,37 @@ impl<'a> Checker<'a> {
             diag = diag.help(format!("did you mean `{near}`?"));
         }
         Err(diag)
+    }
+
+    /// Why RattleLuau leaves out something that Rust has.
+    fn why_not(&self, this: &Ty, name: &str) -> Option<&'static str> {
+        const COUNTS: &[&str] = &[
+            "strong_count", "weak_count", "get_mut", "make_mut", "try_unwrap", "into_inner", "unwrap_or_clone",
+            "downgrade", "upgrade",
+        ];
+        let this = this.strip_refs();
+        if self.prog.is_adt(this, "Rc") && COUNTS.contains(&name) {
+            return Some("Luau frees an `Rc` by itself and doesn't count its owners; put a `RefCell` inside to change it");
+        }
+        if name == "capacity" {
+            return Some("Luau's tables and strings grow by themselves and have no capacity");
+        }
+        const PARTS: &[&str] = &[
+            "split_at_mut", "split_first_mut", "split_last_mut", "chunks_mut", "chunks_exact_mut", "split_mut",
+        ];
+        if PARTS.contains(&name) {
+            return Some("part of a list would be a copy in Luau, so changing it would be lost; change the list by index");
+        }
+        if self.prog.is_adt(this, "RefCell") && name.starts_with("try_borrow") {
+            return Some("RattleLuau doesn't track borrows while the game runs; use `borrow` or `borrow_mut`");
+        }
+        if matches!(this, Ty::Int(k) if k.bits() == 64) {
+            if name == "MAX" || name == "MIN" {
+                return Some("Luau's numbers are exact only up to 2^53; use an `Option`, or `i32::MAX` or `u32::MAX`");
+            }
+            return Some("Luau's numbers are exact only up to 2^53, so this isn't there for 64-bit integers; use a 32-bit one");
+        }
+        None
     }
 
     /// The names of the inherent functions of a type.
@@ -1173,6 +1207,9 @@ impl<'a> Checker<'a> {
     fn no_method(&mut self, recv: &Expr, name: &Name, span: Span) -> Diag {
         let ty = self.s.resolve(&recv.ty);
         let mut diag = Diag::new(span, format!("`{}` has no method `{name}`", self.show(&ty)));
+        if let Some(why) = self.why_not(&ty, name) {
+            return diag.help(why);
+        }
         let mut known = Vec::new();
         let mut at = ty.clone();
         loop {
@@ -2084,7 +2121,22 @@ impl<'a> Checker<'a> {
         let string = Ty::Adt(self.prog.adt("String"), Rc::from([]));
         Ok(match name {
             "vec" => self.vec_macro(&args[0].expr, want, span)?,
-            "format" => self.format(args, "", span)?,
+            "format" | "format_args" => self.format(args, "", span)?,
+            "concat" => {
+                let mut out = String::new();
+                for arg in args {
+                    match &*arg.expr.kind {
+                        ExprKind::Lit(ast::Lit::Str(s)) => out.push_str(s),
+                        ExprKind::Lit(ast::Lit::Char(c)) => out.push(*c),
+                        ExprKind::Lit(ast::Lit::Bool(b)) => out.push_str(&b.to_string()),
+                        ExprKind::Lit(ast::Lit::Int(n, _)) => out.push_str(&n.to_string()),
+                        ExprKind::Lit(ast::Lit::Float(x, _)) => out.push_str(x),
+                        _ => bail!(arg.expr.span, "`concat!` joins literals only"),
+                    }
+                }
+                let str_ref = Ty::Ref(false, Rc::new(Ty::Str));
+                mk(Kind::Lit(Lit::Str(out.into())), str_ref, span)
+            }
             "print" | "eprint" | "println" | "eprintln" => {
                 let text = if args.is_empty() { self.text("", span) } else { self.format(args, "", span)? };
                 self.rt_call(name, vec![text], Ty::unit(), span)

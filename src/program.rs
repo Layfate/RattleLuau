@@ -201,7 +201,7 @@ const LANG_ADTS: &[&str] = &[
     "RangeToInclusive", "RangeFull", "Ordering", "Iter", "Formatter",
 ];
 const LANG_TRAITS: &[&str] = &[
-    "Copy", "Clone", "Deref", "DerefMut", "Iterator", "IntoIterator", "PartialEq", "PartialOrd", "Ord", "Display",
+    "Copy", "Default", "Clone", "Deref", "DerefMut", "Iterator", "IntoIterator", "PartialEq", "PartialOrd", "Ord", "Display",
     "Debug", "From", "Index", "IndexMut", "Add", "Sub", "Mul", "Div", "Rem", "Neg", "Not", "BitAnd", "BitOr",
     "BitXor", "Shl", "Shr", "AddAssign", "SubAssign", "MulAssign", "DivAssign", "RemAssign", "BitAndAssign",
     "BitOrAssign", "BitXorAssign", "ShlAssign", "ShrAssign", "Eq", "Hash", "Class", "LowerHex", "UpperHex", "Binary", "Octal",
@@ -241,11 +241,11 @@ struct Pending {
 
 impl Program {
     pub fn adt(&self, name: &str) -> usize {
-        self.lang.adts[name]
+        *self.lang.adts.get(name).unwrap_or_else(|| panic!("no `{name}`"))
     }
 
     pub fn tr(&self, name: &str) -> usize {
-        self.lang.traits[name]
+        *self.lang.traits.get(name).unwrap_or_else(|| panic!("no `{name}`"))
     }
 
     pub fn is_adt(&self, ty: &Ty, name: &str) -> bool {

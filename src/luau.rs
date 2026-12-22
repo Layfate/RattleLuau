@@ -127,7 +127,7 @@ pub fn number(n: f64) -> V {
     }
     let plain = n.to_string();
     let short = format!("{n:e}");
-    let s = if plain.len() > short.len() + 6 { short } else { plain };
+    let s = if plain.len() > short.len() + 6 || n.abs() > 9007199254740992.0 { short } else { plain };
     V::new(s, if n.is_sign_negative() { prec::UNARY } else { prec::LITERAL }, Eff::Const)
 }
 

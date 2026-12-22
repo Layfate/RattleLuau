@@ -1,7 +1,8 @@
 //! Runs each program in `tests/run` twice, as native Rust and as Luau, and
 //! compares what they print and how they end.
 //!
-//! Needs `rustc`, and `luau` on the path or in `LUAU`. `ONLY=name` runs a part.
+//! Needs `rustc`, and `luau` and `luau-analyze` on the path or next to `LUAU`.
+//! `ONLY=name` runs a part.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -16,6 +17,23 @@ struct Ran {
 
 fn luau() -> String {
     std::env::var("LUAU").unwrap_or_else(|_| "luau".into())
+}
+
+fn luau_analyze() -> PathBuf {
+    let name = format!("luau-analyze{}", std::env::consts::EXE_SUFFIX);
+    match std::env::var("LUAU") {
+        Ok(luau) => Path::new(&luau).with_file_name(name),
+        Err(_) => name.into(),
+    }
+}
+
+/// What Luau's own checker says about a script. Rust's `let x = f(x)` makes
+/// shadowed names, which are fine.
+fn analyze(script: &Path) -> Result<(), String> {
+    let ran = run(Command::new(luau_analyze()).arg(script))?;
+    let all = text(&ran.stdout) + &text(&ran.stderr);
+    let bad: Vec<&str> = all.lines().filter(|l| !l.is_empty() && !l.contains("LocalShadow")).collect();
+    if bad.is_empty() { Ok(()) } else { Err(format!("luau-analyze says:\n{}", bad.join("\n"))) }
 }
 
 /// Runs a command with a time limit, so that an endless loop is a failure.
@@ -88,6 +106,7 @@ fn translated(file: &Path, dir: &Path) -> Result<Ran, String> {
     }
     let script = dir.join(file.with_extension("luau").file_name().unwrap());
     std::fs::write(&script, &made.stdout).map_err(|e| e.to_string())?;
+    analyze(&script)?;
     let ran = run(Command::new(luau()).arg(&script))?;
     let err = text(&ran.stderr);
     let panic = (!ran.status.success()).then(|| {

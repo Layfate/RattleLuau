@@ -1477,7 +1477,7 @@ impl Parser {
         const KNOWN: &[&str] = &[
             "println", "print", "eprintln", "eprint", "format", "panic", "assert", "assert_eq", "assert_ne",
             "debug_assert", "debug_assert_eq", "debug_assert_ne", "unreachable", "todo", "unimplemented", "write",
-            "writeln", "luau",
+            "writeln", "luau", "format_args", "concat",
         ];
         let lo = self.span();
         let name = self.ident()?;

@@ -59,6 +59,8 @@ pub struct Emitter<'a> {
     tuples_mutated: bool,
     all_mutated: bool,
     depth: usize,
+    /// Every function that was called, for the tests of the library.
+    pub reached: HashSet<usize>,
     item_names: HashSet<String>,
 }
 
@@ -521,6 +523,7 @@ impl<'a> Emitter<'a> {
     pub fn resolve(&mut self, f: &FnRef, span: Span) -> Result<Target> {
         let args = f.args.iter().map(|t| self.norm(t)).collect::<Result<Vec<Ty>>>()?;
         let prog = self.prog();
+        self.reached.insert(f.id);
         let Parent::Trait(tr) = prog.fns[f.id].parent else {
             return Ok(Target::Fn(FnRef { id: f.id, args }));
         };
@@ -553,6 +556,7 @@ impl<'a> Emitter<'a> {
                 let mut all: Vec<Ty> = impl_args.iter().map(|t| s.resolve(t)).collect();
                 all.extend_from_slice(&args[count..]);
                 let all = all.iter().map(|t| self.norm(t)).collect::<Result<Vec<Ty>>>()?;
+                self.reached.insert(*own);
                 Ok(Target::Fn(FnRef { id: *own, args: all }))
             }
             Sel::Given if tr == prog.tr("Clone") => Ok(Target::Same),
