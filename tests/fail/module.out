@@ -1,0 +1,24 @@
+//# empty
+error: module.rs makes an empty ModuleScript
+  = help: name it `.server.rs` or `.client.rs` to run it, give it `pub` functions, or use it from another file with `mod`
+
+//# generic
+error: `first` is generic, so Luau can't call it
+ --> module.rs:1:8
+  |
+1 | pub fn first<T: Clone>(all: &[T]) -> T { all[0].clone() }
+  |        ^^^^^
+  = help: write `pub(crate)` if only this script uses it
+
+//# changes its argument
+COMPILED!
+
+
+//# gives a function
+error: `Box<fn(i32) -> i32>` can't be checked in Luau, since it holds `fn(i32) -> i32`
+ --> module.rs:1:8
+  |
+1 | pub fn adder(n: i32) -> Box<dyn Fn(i32) -> i32> { Box::new(move |x| x + n) }
+  |        ^^^^^
+  = help: a function can't leave its script
+

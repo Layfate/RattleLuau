@@ -1523,8 +1523,11 @@ impl Parser {
             return Ok(self.finish(lo, ExprKind::Matches(on, pat, guard)));
         }
         if !KNOWN.contains(&&*name) {
-            return Err(Diag::new(lo.to(self.prev()), format!("RattleLuau doesn't know the macro `{name}!`"))
-                .help("it has the usual ones, such as `println!`, `format!`, `vec!`, `assert!` and `matches!`"));
+            let near = crate::program::closest(&name, KNOWN.iter().copied().filter(|n| *n != "luau"));
+            return Err(Diag::new(lo.to(self.prev()), format!("RattleLuau doesn't know the macro `{name}!`")).help(match near {
+                Some(near) => format!("did you mean `{near}!`?"),
+                None => "it has the usual ones, such as `println!`, `format!`, `vec!`, `assert!` and `matches!`".into(),
+            }));
         }
         let saved = std::mem::replace(&mut self.no_struct, false);
         let args = self.list(close, |p| {

@@ -1,0 +1,56 @@
+//# enum
+error: this `match` doesn't cover `C { x: false }`
+ --> patterns.rs:2:27
+  |
+2 | fn f(e: E) -> i32 { match e { E::A => 1, E::C { x: true } => 2, E::B(_) => 3 } }
+  |                           ^
+  = help: add an arm for it, or `_ => ..` for everything else
+
+//# integer
+error: this `match` doesn't cover `10`
+ --> patterns.rs:1:19
+  |
+1 | fn main() { match 5u8 { 0..=9 => {} 11.. => {} } }
+  |                   ^^^
+  = help: add an arm for it, or `_ => ..` for everything else
+
+//# tuple
+error: this `match` doesn't cover `(false, Some(_))`
+ --> patterns.rs:1:19
+  |
+1 | fn main() { match (true, Some(1)) { (true, _) => {} (false, None) => {} } }
+  |                   ^^^^^^^^^^^^^^^
+  = help: add an arm for it, or `_ => ..` for everything else
+
+//# list
+error: this `match` doesn't cover `[_]`
+ --> patterns.rs:1:35
+  |
+1 | fn main() { let v = [1, 2]; match &v[..] { [] => {} [a, b, ..] => {} } }
+  |                                   ^^^^^^
+  = help: add an arm for it, or `_ => ..` for everything else
+
+//# let
+error: this pattern doesn't cover `None`
+ --> patterns.rs:1:17
+  |
+1 | fn main() { let Some(x) = Some(1); }
+  |                 ^^^^^^^
+  = help: `let` has to match every value: use `let .. else { .. }`, `if let` or `match`
+
+//# text
+error: this `match` doesn't cover `_`
+ --> patterns.rs:1:19
+  |
+1 | fn main() { match "a" { "a" => {} } }
+  |                   ^^^
+  = help: add an arm for it, or `_ => ..` for everything else
+
+//# field
+error: this pattern leaves out `b`
+ --> patterns.rs:2:17
+  |
+2 | fn main() { let P { a } = P { a: 1, b: 2 }; }
+  |                 ^^^^^^^
+  = help: add `..` to ignore the other fields
+

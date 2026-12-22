@@ -501,10 +501,8 @@ impl Program {
                 let path = decl.path.join("::");
                 let mut diag = Diag::new(decl.span, format!("can't find `{path}`"));
                 let std = matches!(&*decl.path[0], "std" | "core" | "alloc");
-                if path.ends_with("::Weak") {
-                    diag = diag.help("Luau frees values that only refer to each other, so an `Rc` does here too");
-                } else if std {
-                    diag = diag.help("RattleLuau's standard library doesn't have it (yet)");
+                if std {
+                    diag = diag.help(Self::instead_of(&path));
                 } else if &*decl.path[0] == "roblox" {
                     diag = diag.help("the Roblox crate's names are Roblox's own, such as `Players` or `Vector3`");
                 }
@@ -653,7 +651,25 @@ impl Program {
             }
             at = if self.mods[m].is_block { self.mods[m].parent } else { None };
         }
+        if let Some(prelude) = self.prelude {
+            names.extend(self.mods[prelude].types.own.keys().cloned());
+            names.extend(self.mods[prelude].types.globs.keys().cloned());
+        }
+        names.retain(|n| !n.starts_with("__"));
         closest(name, names.iter().map(|n| &**n))
+    }
+
+    /// What to write instead of a part of `std` that isn't there.
+    fn instead_of(path: &str) -> &'static str {
+        let part = path.split("::").nth(1).unwrap_or("");
+        match part {
+            _ if path.ends_with("::Weak") => "Luau frees values that only refer to each other, so an `Rc` does here too",
+            "thread" => "use `roblox::task::spawn` to run code beside this, and `roblox::task::wait` to wait",
+            "sync" => "a script is one thread: use `Rc` and `RefCell`",
+            "time" => "use `roblox::clock()`, which gives seconds as an `f64`",
+            "fs" | "io" | "net" | "env" | "process" | "path" => "Roblox scripts can't reach the computer that they run on",
+            _ => "RattleLuau's standard library doesn't have it (yet)",
+        }
     }
 
     // Generics and bounds
@@ -961,6 +977,9 @@ impl Program {
                 let name = names.join("::");
                 let diag = Diag::new(path.span, format!("can't find a type named `{name}`"));
                 Err(match (&*name, self.similar(scope.module, &name, &[])) {
+                    (path, _) if ["std::", "core::", "alloc::"].iter().any(|p| path.starts_with(p)) => {
+                        diag.help(Self::instead_of(path))
+                    }
                     ("i128" | "u128", _) => diag.help("Luau numbers can't hold 128 bits; use a smaller type"),
                     (_, Some(near)) => diag.help(format!("did you mean `{near}`?")),
                     ("HashMap" | "HashSet" | "BTreeMap" | "BTreeSet" | "VecDeque", _) => {
@@ -1420,15 +1439,21 @@ pub fn closest<'a>(name: &str, names: impl Iterator<Item = &'a str>) -> Option<S
 }
 
 fn distance(a: &str, b: &str) -> usize {
-    let b: Vec<char> = b.to_lowercase().chars().collect();
-    let mut row: Vec<usize> = (0..=b.len()).collect();
-    for (i, x) in a.to_lowercase().chars().enumerate() {
-        let mut corner = row[0];
-        row[0] = i + 1;
-        for (j, y) in b.iter().enumerate() {
-            let next = (corner + (x != *y) as usize).min(row[j] + 1).min(row[j + 1] + 1);
-            corner = std::mem::replace(&mut row[j + 1], next);
+    // `FindFirstChild` is close to `find_first_child`.
+    let letters = |s: &str| s.to_lowercase().chars().filter(|c| *c != '_').collect::<Vec<char>>();
+    let (a, b) = (letters(a), letters(b));
+    let mut rows: Vec<Vec<usize>> = vec![(0..=b.len()).collect()];
+    for i in 1..=a.len() {
+        let mut row = vec![i];
+        for j in 1..=b.len() {
+            let mut best = (rows[i - 1][j - 1] + (a[i - 1] != b[j - 1]) as usize).min(rows[i - 1][j] + 1).min(row[j - 1] + 1);
+            // Two letters that changed places.
+            if i > 1 && j > 1 && a[i - 1] == b[j - 2] && a[i - 2] == b[j - 1] {
+                best = best.min(rows[i - 2][j - 2] + 1);
+            }
+            row.push(best);
         }
+        rows.push(row);
     }
-    row[b.len()]
+    rows[a.len()][b.len()]
 }

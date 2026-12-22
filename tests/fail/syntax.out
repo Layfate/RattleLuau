@@ -1,0 +1,43 @@
+//# missing brace
+error: this `{` is never closed
+ --> syntax.rs:1:11
+  |
+1 | fn main() { let x = 1;
+  |           ^
+
+//# missing semicolon
+error: expected `;`, found `let`
+ --> syntax.rs:1:22
+  |
+1 | fn main() { let x = 1 let y = 2; }
+  |                      ^
+
+//# unclosed text
+error: this string is never closed
+ --> syntax.rs:1:22
+  |
+1 | fn main() { println!("a); }
+  |                      ^
+
+//# bad format
+error: this text has more `{}` than there are values
+ --> syntax.rs:1:22
+  |
+1 | fn main() { println!("{} {}", 1); }
+  |                      ^^^^^^^
+
+//# unused format argument
+error: this value is never printed
+ --> syntax.rs:1:31
+  |
+1 | fn main() { println!("{}", 1, 2); }
+  |                               ^
+  = help: add a `{}` for it to the text
+
+//# bad character
+error: unexpected character `€`
+ --> syntax.rs:1:23
+  |
+1 | fn main() { let x = 1 € 2; }
+  |                       ^
+

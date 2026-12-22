@@ -1,0 +1,162 @@
+//# no main
+error: roblox.server.rs has no `fn main()`
+  = help: add `fn main() { .. }`: it runs when the script starts
+
+//# client only
+error: `local_player` only works on a client
+ --> roblox.server.rs:2:22
+  |
+2 | fn main() { let me = Players::service().local_player(); println!("{me}"); }
+  |                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: move this to a `.client.rs` script; on the server, get players from `player_added()`
+
+//# misspelled property
+error: `Part` has no method `set_anchord`
+ --> roblox.server.rs:2:36
+  |
+2 | fn main() { let p = Part::new(); p.set_anchord(true); }
+  |                                    ^^^^^^^^^^^
+  = help: did you mean `set_anchored`?
+
+//# misspelled class
+error: can't find a type named `Prat`
+ --> roblox.server.rs:2:21
+  |
+2 | fn main() { let p = Prat::new(); }
+  |                     ^^^^^^^^^
+  = help: did you mean `Part`?
+
+//# misspelled enum item
+error: `Material` has nothing named `Neom`
+ --> roblox.server.rs:2:37
+  |
+2 | fn main() { let m = Enum::Material::Neom; }
+  |                                     ^^^^
+  = help: did you mean `Neon`?
+
+//# wrong class
+error: expected `&BasePart`, found `&Sound`
+ --> roblox.server.rs:2:76
+  |
+2 | fn main() { let s = Sound::new(); let m = Model::new(); m.set_primary_part(&s); }
+  |                                                                            ^^
+
+//# read only
+error: `Part` has no method `set_mass`
+ --> roblox.server.rs:2:36
+  |
+2 | fn main() { let p = Part::new(); p.set_mass(5.0); }
+  |                                    ^^^^^^^^
+  = help: `mass` can only be read
+
+//# not creatable
+error: `BasePart` has nothing named `new`
+ --> roblox.server.rs:2:31
+  |
+2 | fn main() { let p = BasePart::new(); }
+  |                               ^^^
+  = help: Roblox doesn't let scripts create this class
+
+//# luau's name
+error: `Workspace` has no method `FindFirstChild`
+ --> roblox.server.rs:2:25
+  |
+2 | fn main() { workspace().FindFirstChild("a"); }
+  |                         ^^^^^^^^^^^^^^
+  = help: did you mean `find_first_child`?
+
+//# property without parentheses
+error: `Part` has no field `name`
+ --> roblox.server.rs:2:33
+  |
+2 | fn main() { let n = Part::new().name; }
+  |                                 ^^^^
+  = help: it is a method: write `.name()`
+
+//# a vector's part
+error: a part of a `Vector3` can't be changed in place
+ --> roblox.server.rs:2:42
+  |
+2 | fn main() { let mut v = Vector3::zero(); v.x = 5.0; }
+  |                                          ^^^
+  = help: make a new one with `Vector3::new(..)`, or use `+` and `*`
+
+//# a vector as a struct
+error: a `Vector3` can't be written as a struct
+ --> roblox.server.rs:2:21
+  |
+2 | fn main() { let v = Vector3 { x: 1.0, y: 2.0, z: 3.0 }; }
+  |                     ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: use `Vector3::new(..)`, or another of its functions
+
+//# match on an enum
+error: this `match` doesn't cover `Cylinder`
+ --> roblox.server.rs:2:19
+  |
+2 | fn main() { match Part::new().shape() { Enum::PartType::Ball => {} Enum::PartType::Block => {} } }
+  |                   ^^^^^^^^^^^^^^^^^^^
+  = help: add an arm for it, or `_ => ..` for everything else
+
+//# closure in a remote
+error: `fn() -> i32` can't be sent to another script
+ --> roblox.server.rs:2:13
+  |
+2 | fn main() { RemoteEvent::new().fire_all_clients(|| 1); }
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: a function can't leave its script
+
+//# whole numbers as keys
+error: `HashMap<i32, i32>` can't be sent to another script
+ --> roblox.server.rs:3:56
+  |
+3 | fn main() { let m: HashMap<i32, i32> = HashMap::new(); RemoteEvent::new().fire_all_clients(&m); }
+  |                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: only maps with text keys arrive whole: use `HashMap<String, _>`, with `id.to_string()`
+
+//# none in a list
+error: `Vec<Option<i32>>` can't be sent to another script, since it holds `Option<i32>`
+ --> roblox.server.rs:2:13
+  |
+2 | fn main() { RemoteEvent::new().fire_all_clients(vec![Some(1), None]); }
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: a list or a map can't hold `None` there: use an enum, or leave such items out
+
+//# none inside a struct's list
+error: `S` can't be sent to another script, since it holds `Option<i32>`
+ --> roblox.server.rs:3:13
+  |
+3 | fn main() { RemoteEvent::new().fire_all_clients(S { all: vec![] }); }
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: a list or a map can't hold `None` there: use an enum, or leave such items out
+
+//# saving a vector
+error: `Vector3` can't be saved or sent as JSON
+ --> roblox.server.rs:2:78
+  |
+2 | fn main() { let s = DataStoreService::service().get_data_store("a"); let r = s.set_async("k", &Vector3::zero()); }
+  |                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: JSON has no such type: save its parts, such as `x`, `y` and `z`, as numbers
+
+//# saving an instance
+error: `S` can't be saved or sent as JSON, since it holds `Part`
+ --> roblox.server.rs:3:78
+  |
+3 | fn main() { let s = DataStoreService::service().get_data_store("a"); let r = s.set_async("k", &S { part: Part::new() }); }
+  |                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: an instance can't be stored: keep its name, or what is needed to make it again
+
+//# table as an attribute
+error: `Vec<i32>` can't be an attribute
+ --> roblox.server.rs:2:13
+  |
+2 | fn main() { Part::new().set_attribute("a", vec![1, 2]); }
+  |             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: attributes hold numbers, text, `bool` and Roblox's own types; use `json_encode` for the rest
+
+//# event with too few parameters
+error: this closure should take 1 argument, but takes 0
+ --> roblox.server.rs:2:43
+  |
+2 | fn main() { Part::new().touched().connect(|| {}); }
+  |                                           ^^^^^
+

@@ -251,7 +251,7 @@ fn exports(e: &mut Emitter, root: usize) -> Result<String> {
             params.push(param);
         }
         let output = e.norm(&sig.output)?;
-        let write = if output == Ty::Never {
+        let write = if output == Ty::Never || output.is_unit() {
             None
         } else {
             e.check_data(&output, To::Any, def.decl.span)?;

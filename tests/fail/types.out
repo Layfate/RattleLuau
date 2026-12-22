@@ -1,0 +1,150 @@
+//# mismatch
+error: expected `i32`, found `&str`
+ --> types.rs:1:26
+  |
+1 | fn main() { let x: i32 = "a"; }
+  |                          ^^^
+
+//# wrong argument
+error: expected `&str`, found `integer`
+ --> types.rs:2:15
+  |
+2 | fn main() { f(5); }
+  |               ^
+
+//# missing return
+error: expected `i32`, found `()`
+ --> types.rs:1:15
+  |
+1 | fn f() -> i32 { 5; }
+  |               ^^^^^^
+  = help: a block's value is its last expression, with no `;`
+
+//# argument count
+error: this takes 1 argument, but has 2
+ --> types.rs:2:13
+  |
+2 | fn main() { f(1, 2); }
+  |             ^^^^^^^
+
+//# mixed numbers
+error: `i32` and `f64` don't work together here
+ --> types.rs:1:62
+  |
+1 | fn main() { let a: i32 = 1; let b: f64 = 2.0; println!("{}", a + b); }
+  |                                                              ^^^^^
+  = help: Rust never converts numbers by itself: use `as i32`
+
+//# no method
+error: `Vec<_>` has no method `pussh`
+ --> types.rs:1:32
+  |
+1 | fn main() { let v = vec![1]; v.pussh(2); }
+  |                                ^^^^^
+  = help: did you mean `push`?
+
+//# no field
+error: `P` has no field `helth`
+ --> types.rs:2:55
+  |
+2 | fn main() { let p = P { health: 1 }; println!("{}", p.helth); }
+  |                                                       ^^^^^
+  = help: did you mean `health`?
+
+//# field missing
+error: `P` lacks the field `b`
+ --> types.rs:2:21
+  |
+2 | fn main() { let p = P { a: 1 }; }
+  |                     ^
+
+//# trait missing
+error: `P` doesn't implement `Display`
+ --> types.rs:3:13
+  |
+3 | fn main() { show(P); }
+  |             ^^^^
+  = help: implement `Display` for it, or print it with `{:?}`
+
+//# debug missing
+error: `P` doesn't implement `Debug`
+ --> types.rs:2:30
+  |
+2 | fn main() { println!("{:?}", P); }
+  |                              ^
+  = help: add `#[derive(Debug)]` above `P`
+
+//# not mut
+error: `x` can't be changed, since it isn't `mut`
+ --> types.rs:1:24
+  |
+1 | fn main() { let x = 1; x += 1; }
+  |                        ^
+  = help: declare it with `mut x`
+
+//# not mut list
+error: `v` can't be changed, since it isn't `mut`
+ --> types.rs:1:33
+  |
+1 | fn main() { let v = Vec::new(); v.push(1); }
+  |                                 ^
+  = help: declare it with `mut v`
+
+//# unknown type
+error: can't tell which type this is
+ --> types.rs:1:21
+  |
+1 | fn main() { let v = Vec::new(); }
+  |                     ^^^^^^^^^^
+  = help: write it, as in `let x: Vec<i32> = ..`
+
+//# if without else
+error: expected `()`, found `integer`
+ --> types.rs:1:31
+  |
+1 | fn main() { let x = if true { 1 }; }
+  |                               ^
+
+//# question mark
+error: this function returns `i32`, so `?` can't give `None`
+ --> types.rs:1:44
+  |
+1 | fn f() -> i32 { let x: Option<i32> = None; x? }
+  |                                            ^^
+  = help: return an `Option`, or use `if let` or `.ok_or(..)?`
+
+//# big literal
+error: `300` doesn't fit in `u8`, whose range is 0 to 255
+ --> types.rs:1:25
+  |
+1 | fn main() { let x: u8 = 300; }
+  |                         ^^^
+
+//# not a function
+error: `integer` can't be called
+ --> types.rs:1:24
+  |
+1 | fn main() { let x = 5; x(); }
+  |                        ^
+
+//# compare
+error: can't compare `integer` with `&str`
+ --> types.rs:1:27
+  |
+1 | fn main() { let a = 5; if a == "5" {} }
+  |                           ^^^^^^^^
+  = help: add a `*` or a `&` so that both are values or both are references
+
+//# two errors at once
+error: expected `i32`, found `bool`
+ --> types.rs:1:23
+  |
+1 | fn a() { let x: i32 = true; }
+  |                       ^^^^
+
+error: expected `bool`, found `integer`
+ --> types.rs:2:24
+  |
+2 | fn b() { let y: bool = 1; }
+  |                        ^
+

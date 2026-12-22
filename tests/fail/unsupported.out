@@ -1,0 +1,96 @@
+//# async
+error: RattleLuau doesn't support `async`
+ --> unsupported.rs:1:1
+  |
+1 | async fn f() {}
+  | ^^^^^
+  = help: Roblox calls that wait simply return when they are done; use `task::spawn` to run code beside
+
+//# unsafe
+error: RattleLuau doesn't support `unsafe` code
+ --> unsupported.rs:1:13
+  |
+1 | fn main() { unsafe { } }
+  |             ^^^^^^
+  = help: Luau has no raw memory; use safe Rust
+
+//# threads
+error: can't find a type named `std::thread`
+ --> unsupported.rs:1:13
+  |
+1 | fn main() { std::thread::spawn(|| {}); }
+  |             ^^^^^^^^^^^^^^^^^^
+  = help: use `roblox::task::spawn` to run code beside this, and `roblox::task::wait` to wait
+
+//# i128
+error: can't find a type named `i128`
+ --> unsupported.rs:1:20
+  |
+1 | fn main() { let x: i128 = 1; }
+  |                    ^^^^
+  = help: Luau numbers can't hold 128 bits; use a smaller type
+
+//# drop
+error: RattleLuau doesn't support `impl Drop`
+ --> unsupported.rs:2:6
+  |
+2 | impl Drop for S { fn drop(&mut self) {} }
+  |      ^^^^
+  = help: Luau can't run code when a value goes away; write a method such as `destroy(self)`
+
+//# macro_rules
+error: RattleLuau doesn't support `macro_rules!` yet
+ --> unsupported.rs:1:1
+  |
+1 | macro_rules! m { () => {} }
+  | ^^^^^^^^^^^
+  = help: write a function, or repeat the code
+
+//# past 2^53
+error: Luau numbers can't hold `9007199254740993` exactly
+ --> unsupported.rs:1:26
+  |
+1 | fn main() { let x: u64 = 9007199254740993; }
+  |                          ^^^^^^^^^^^^^^^^
+  = help: whole numbers are exact up to 2^53, which is 9007199254740992
+
+//# i64 max
+error: `i64` has nothing named `MAX`
+ --> unsupported.rs:1:26
+  |
+1 | fn main() { let x = i64::MAX; }
+  |                          ^^^
+  = help: Luau's numbers are exact only up to 2^53; use an `Option`, or `i32::MAX` or `u32::MAX`
+
+//# weak
+error: can't find `std::rc::Weak`
+ --> unsupported.rs:1:5
+  |
+1 | use std::rc::Weak;
+  |     ^^^^^^^^^^^^^
+  = help: Luau frees values that only refer to each other, so an `Rc` does here too
+
+//# sub-slices to change
+error: `Vec<_>` has no method `split_at_mut`
+ --> unsupported.rs:1:55
+  |
+1 | fn main() { let mut v = vec![1, 2, 3]; let (a, b) = v.split_at_mut(1); }
+  |                                                       ^^^^^^^^^^^^
+  = help: part of a list would be a copy in Luau, so changing it would be lost; change the list by index
+
+//# attribute
+error: RattleLuau doesn't support the attribute `no_mangle`
+ --> unsupported.rs:1:2
+  |
+1 | #[no_mangle]
+  |  ^^^^^^^^^^^
+  = help: remove it, or leave this code out of the script
+
+//# files
+error: can't find a type named `std::fs`
+ --> unsupported.rs:1:21
+  |
+1 | fn main() { let t = std::fs::read_to_string("a"); }
+  |                     ^^^^^^^^^^^^^^^^^^^^^^^
+  = help: Roblox scripts can't reach the computer that they run on
+

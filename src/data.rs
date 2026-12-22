@@ -68,6 +68,7 @@ fn refuse<T>(what: impl Into<String>, help: impl Into<String>) -> std::result::R
 impl Emitter<'_> {
     /// Fails if values of the type can't go there and come back the same.
     pub fn check_data(&mut self, ty: &Ty, to: To, span: Span) -> Result<()> {
+        let ty = ty.strip_refs();
         // Several arguments may hold `None` anywhere.
         let parts = match ty {
             Ty::Tuple(all) if to == To::Remote => all.to_vec(),

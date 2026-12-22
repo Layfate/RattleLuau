@@ -289,11 +289,19 @@ impl<'a> Checker<'a> {
     }
 
     pub fn coerce(&mut self, e: Expr, to: &Ty) -> Result<Expr> {
-        let span = e.span;
+        let span = Self::value_span(&e);
         let from = e.ty.clone();
         match self.try_coerce(e, to) {
             Ok(e) => Ok(e),
             Err(_) => Err(self.mismatch(span, &from, to)),
+        }
+    }
+
+    /// Where a value comes from: a block's is its last expression's.
+    fn value_span(e: &Expr) -> Span {
+        match &*e.kind {
+            Kind::Block(_, Some(tail), _) => Self::value_span(tail),
+            _ => e.span,
         }
     }
 
@@ -909,11 +917,22 @@ impl<'a> Checker<'a> {
         if let Some(why) = self.why_not(&this, name) {
             return Err(diag.help(why));
         }
+        if &**name == "new"
+            && let Ty::Adt(id, _) = &this
+            && matches!(self.prog.adts[*id].kind, AdtKind::Class(_))
+        {
+            return Err(diag.help("Roblox doesn't let scripts create this class"));
+        }
         let mut known: Vec<Name> = Vec::new();
         if let Ty::Adt(id, _) = &this {
             known.extend(self.prog.adts[*id].variants.iter().map(|v| v.name.clone()));
         }
         known.extend(self.method_names(&this));
+        if let Some(read) = name.strip_prefix("set_")
+            && known.iter().any(|n| &**n == read)
+        {
+            return Err(diag.help(format!("`{read}` can only be read")));
+        }
         if let Some(near) = closest(name, known.iter().map(|n| &**n)) {
             diag = diag.help(format!("did you mean `{near}`?"));
         }
@@ -1235,6 +1254,11 @@ impl<'a> Checker<'a> {
         if self.prog.is_adt(ty.strip_refs(), "Option") {
             diag = diag.help("this may be `None`: use `if let Some(x) = ..`, `?` or `.unwrap()` first");
         }
+        if let Some(read) = name.strip_prefix("set_")
+            && known.iter().any(|n| &**n == read)
+        {
+            return diag.help(format!("`{read}` can only be read"));
+        }
         if let Some(near) = closest(name, known.iter().map(|n| &**n)) {
             diag = diag.help(format!("did you mean `{near}`?"));
         } else if let Some(all) = self.prog.traits_with.get(name)
@@ -1367,7 +1391,13 @@ impl<'a> Checker<'a> {
         let shown = self.show(&base.ty);
         let diag = Diag::new(at, format!("`{shown}` has no field `{name}`"));
         let base_ty = self.s.resolve(&base.ty);
-        let is_method = self.method_names(base_ty.strip_refs()).iter().any(|n| n == name);
+        let mut is_method = false;
+        let mut at_ty = base_ty.clone();
+        while !is_method {
+            is_method = self.method_names(&at_ty).iter().any(|n| n == name);
+            let Some((next, _)) = self.deref_ty(&at_ty) else { break };
+            at_ty = next;
+        }
         if is_method || self.find_method(&Ty::reference(false, ty), name)?.is_some() {
             return Err(diag.help(format!("it is a method: write `.{name}()`")));
         }
@@ -1971,7 +2001,10 @@ impl<'a> Checker<'a> {
         span: Span,
     ) -> Result<Expr> {
         let unit = Ty::unit();
-        let mut merge = Merge::new(if els.is_some() { want } else { Some(&unit) });
+        let mut merge = Merge::new(if els.is_some() { want } else { None });
+        if els.is_none() {
+            merge.is = Some(unit.clone());
+        }
         let (cond, then) = self.scoped(|c| {
             let cond = c.expr_to(cond, &Ty::Bool)?;
             let then = c.expr(then, merge.want())?;
