@@ -488,6 +488,7 @@ impl<'a> Emitter<'a> {
                         "Signal" => "RBXScriptSignal".into(),
                         "Connection" => "RBXScriptConnection".into(),
                         "Thread" => "thread".into(),
+                        "Function" => "(...any) -> ...any".into(),
                         "ReceiptInfo" => "{ [string]: any }".into(),
                         name if def.is_units() => format!("Enum.{name}"),
                         name => name.into(),

@@ -285,6 +285,9 @@ fn exports(e: &mut Emitter, root: usize) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::solve::{Sel, Solver};
+    use crate::types::{TraitRef, Ty};
+    use std::rc::Rc;
 
     /// Checks all of the library, which scripts only do as far as they use it.
     #[test]
@@ -297,6 +300,15 @@ mod tests {
             errors.extend(e.check_crate(program.root("roblox")));
             let shown: Vec<String> = errors.iter().take(20).map(|d| program.sources.render(d)).collect();
             assert!(errors.is_empty(), "{} errors:\n{}", errors.len(), shown.join("\n"));
+            // Two impls for one type would make using it ambiguous.
+            let mut solver = Solver::new(&program, &[]);
+            for (id, adt) in program.adts.iter().enumerate().filter(|(_, adt)| adt.params.is_empty()) {
+                for (tr, def) in program.traits.iter().enumerate().filter(|(_, tr)| tr.params.len() == 1) {
+                    let of = TraitRef { id: tr, args: Rc::from([]) };
+                    let found = solver.select(&Ty::Adt(id, Rc::from([])), &of, 0);
+                    assert!(!matches!(found, Sel::Maybe), "several impls of {} for {}", def.name, adt.name);
+                }
+            }
         });
         on_a_big_stack.unwrap().join().unwrap();
     }

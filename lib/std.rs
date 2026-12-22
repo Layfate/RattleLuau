@@ -66,7 +66,6 @@ pub mod __rt {
 
 pub mod marker {
     pub trait Copy: Clone {}
-    pub trait Class {}
     pub struct PhantomData<T>(T);
     impl<T> Copy for &T {}
     impl<T: Copy> Copy for Option<T> {}
@@ -82,7 +81,6 @@ pub mod clone {
         fn clone(&self) -> Self;
     }
     impl<T> Clone for &T { fn clone(&self) -> Self { luau!("$self") } }
-    impl<T: Class> Clone for T { fn clone(&self) -> Self { luau!("$self") } }
     impl Clone for String { fn clone(&self) -> Self { luau!("$self") } }
     impl<T> Clone for crate::rc::Rc<T> { fn clone(&self) -> Self { luau!("$self") } }
     impl<T: Clone> Clone for Box<T> { fn clone(&self) -> Self { Box::new(T::clone(&**self)) } }
@@ -96,7 +94,6 @@ pub mod clone {
     impl<T: Clone, const N: usize> Clone for [T; N] {
         fn clone(&self) -> Self { luau!("rt.clone_list($self, $clone(T))") }
     }
-    use crate::marker::Class;
     //@each T: i8 i16 i32 i64 isize u8 u16 u32 u64 usize f32 f64 bool char ()
     impl Clone for __T { fn clone(&self) -> Self { luau!("$self") } }
     //@end
@@ -354,8 +351,6 @@ pub mod cmp {
         fn partial_cmp(&self, o: &bool) -> Option<Ordering> { Some((*self as i32).cmp(&(*o as i32))) }
     }
     impl Ord for bool { fn cmp(&self, o: &bool) -> Ordering { (*self as i32).cmp(&(*o as i32)) } }
-    impl<T: crate::marker::Class> PartialEq for T { fn eq(&self, o: &T) -> bool { luau!("$self == $o") } }
-    impl<T: crate::marker::Class> Eq for T {}
 
     impl<T: PartialEq<U>, U> PartialEq<&U> for &T { fn eq(&self, o: &&U) -> bool { **self == **o } }
     impl<T: Eq> Eq for &T {}
@@ -459,7 +454,6 @@ pub mod hash {
     impl<T: Hash> Hash for &T { fn __key(&self) -> __Key { T::__key(*self) } }
     impl<T: Hash> Hash for Box<T> { fn __key(&self) -> __Key { T::__key(&**self) } }
     impl<T: Hash> Hash for crate::rc::Rc<T> { fn __key(&self) -> __Key { T::__key(&**self) } }
-    impl<T: crate::marker::Class> Hash for T { fn __key(&self) -> __Key { luau!("$self") } }
     impl<T: Hash> Hash for Option<T> {
         fn __key(&self) -> __Key {
             match self { Some(x) => __join(&[1usize.__key(), x.__key()]), None => __join(&[0usize.__key()]) }
@@ -1982,7 +1976,6 @@ pub mod fmt {
     impl Display for crate::iter::Iter<char> { fn fmt(&self, f: &mut Formatter) -> Result { let s: String = self.clone().collect(); f.write_str(&s) } }
     impl Debug for () { fn fmt(&self, f: &mut Formatter) -> Result { f.pad("()") } }
     impl Debug for ! { fn fmt(&self, f: &mut Formatter) -> Result { f.pad("!") } }
-    impl<T: crate::marker::Class> Debug for T { fn fmt(&self, f: &mut Formatter) -> Result { luau!("rt.pad($f, tostring($self))") } }
     impl<T: Display> Display for &T { fn fmt(&self, f: &mut Formatter) -> Result { T::fmt(*self, f) } }
     impl<T: Debug> Debug for &T { fn fmt(&self, f: &mut Formatter) -> Result { T::fmt(*self, f) } }
     impl<T: Display> Display for &mut T { fn fmt(&self, f: &mut Formatter) -> Result { T::fmt(&**self, f) } }

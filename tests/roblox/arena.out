@@ -1,0 +1,41 @@
+Copy is in None, a Part
+Ann is Red: waiting for 1 more
+Bob is Blue: 3 s left
+Red	Blue	1, 2, 3
+Ann hits with a sharp axe for 30
+{_0=30 tag=Ok}
+Bob hits with a bow for 5
+{_0=5 tag=Ok}
+{_0=no such weapon tag=Err}
+Late is Red: 3 s left
+Late hits with a bow for 8
+{_0=8 tag=Ok}
+false	Hit: bad data: 0: expected a whole number that fits `usize`, got string
+false	Hit: bad data: 1: expected a number, got nothing
+2 s left
+tick
+2 s left
+2 s left
+tick
+1 s left
+0 s left
+tick
+Red won
+done: Some(Red) [38, 5]
+Door1 at 0, 8, 0 is 0.5 see-through
+Door2 at 0, 8, 0 is 0.5 see-through
+true
+Err("Can't parse JSON")
+Ok(Some([0]))
+Ok(Some([0, 1]))
+Ok(5) Ok(None)
+Err("expected text, got table")
+["price", "version"] Ok(14) Err("expected text, got number")
+Err(true)
+Some(5) None
+true
+true
+None
+true
+Block Block flat false
+4, 6, 6 7.681145747868608 -8, -12, -12

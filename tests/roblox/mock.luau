@@ -533,7 +533,9 @@ local instance
 
 local function default(t)
 	local category, name = t:match("(.):([%w_]+)")
-	if category == "e" then
+	if name == "PartType" then
+		return Enum.PartType.Block
+	elseif category == "e" then
 		return item_of[name]
 	elseif TYPES[name] == "boolean" then
 		return false
@@ -845,7 +847,18 @@ game.Name = "Game"
 workspace = service("Workspace")
 script = instance("Script")
 
+-- What each ModuleScript returns.
+modules = {}
+function require(module)
+	return assert(modules[module], "Requested module experienced an error while loading")
+end
+
 -- Players and what they send
+
+-- What a client's InvokeServer gives it.
+function invoke(remote, player, ...)
+	return send_all(state[remote].props.OnServerInvoke(player, send_all(...)))
+end
 
 function join(name, id)
 	local player = instance("Player")

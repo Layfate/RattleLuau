@@ -76,6 +76,20 @@ impl Dictionary {
     pub fn keys(&self) -> Vec<String> { luau!("rt.text_keys($self)") }
 }
 
+/// A function from a script in Luau.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Function(());
+impl Function {
+    /// Calls it with one value, or with a tuple of several. A Luau error, or
+    /// a result that isn't an `R`, is an `Err`.
+    pub fn call<T: Data, R: Data>(&self, args: T) -> Result<R, String> {
+        luau!("rt.answer($reader(R, args), $count(R), pcall($self, $send(args, T, args)))")
+    }
+}
+
+/// What a ModuleScript in Luau returns: often `require(&m).to::<Dictionary>()`.
+pub fn require(module: &ModuleScript) -> Variant { luau!("require($module)") }
+
 // Events
 
 /// An event, with what it passes to its handlers.
@@ -579,3 +593,7 @@ impl Random {
         if list.is_empty() { None } else { Some(&list[self.next_integer(1, list.len() as i32) as usize - 1]) }
     }
 }
+
+//@each T: Vector3 Vector2 CFrame Color3 UDim UDim2 BrickColor NumberRange Rect Vector3int16
+impl std::fmt::Display for __T { fn fmt(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result { luau!("rt.pad($f, tostring($self))") } }
+//@end

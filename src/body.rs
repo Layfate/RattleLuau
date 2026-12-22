@@ -2038,7 +2038,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
             "reader" => {
                 let (ty, to) = (find(&args[0])?, To::parse(&args[1]).ok_or_else(bad)?);
                 self.e.check_data(&ty, to, span)?;
-                if to != To::Remote && self.e.is_nullable(&ty) && !matches!(&ty, Ty::Adt(id, _) if prog.adts[*id].native) {
+                if !to.spreads() && self.e.is_nullable(&ty) && !matches!(&ty, Ty::Adt(id, _) if prog.adts[*id].native) {
                     return Err(Diag::new(span, format!("`{}` can't be told from a missing value", prog.show(&ty)))
                         .help("ask for the type inside: the call gives `None` if there is nothing"));
                 }
@@ -2059,7 +2059,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 let (ty, to) = (find(&args[1])?, To::parse(&args[2]).ok_or_else(bad)?);
                 self.e.check_data(&ty, to, span)?;
                 match (&ty, to) {
-                    (Ty::Tuple(all), To::Remote) => {
+                    (Ty::Tuple(all), to) if to.spreads() => {
                         let writers = all.iter().map(|t| self.e.writer(t)).collect::<Result<Vec<_>>>()?;
                         let parts: Vec<String> = match &v.items {
                             Some(items) if table(items).s == v.s => items.iter().map(|v| v.s.clone()).collect(),

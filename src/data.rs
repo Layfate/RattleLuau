@@ -17,15 +17,23 @@ pub enum To {
     Attribute,
     /// Anywhere in this script.
     Any,
+    /// To a function in this script, as its arguments.
+    Args,
 }
 
 impl To {
+    /// Whether a tuple goes as several arguments, any of which may be `nil`.
+    pub fn spreads(self) -> bool {
+        matches!(self, To::Remote | To::Args)
+    }
+
     pub fn parse(text: &str) -> Option<To> {
         Some(match text {
             "remote" => To::Remote,
             "json" => To::Json,
             "attribute" => To::Attribute,
             "any" => To::Any,
+            "args" => To::Args,
             _ => return None,
         })
     }
@@ -35,7 +43,7 @@ impl To {
             To::Remote => "be sent to another script",
             To::Json => "be saved or sent as JSON",
             To::Attribute => "be an attribute",
-            To::Any => "be checked in Luau",
+            To::Any | To::Args => "be checked in Luau",
         }
     }
 }
@@ -71,7 +79,7 @@ impl Emitter<'_> {
         let ty = ty.strip_refs();
         // Several arguments may hold `None` anywhere.
         let parts = match ty {
-            Ty::Tuple(all) if to == To::Remote => all.to_vec(),
+            Ty::Tuple(all) if to.spreads() => all.to_vec(),
             ty => vec![ty.clone()],
         };
         let mut seen = Vec::new();
@@ -103,7 +111,7 @@ impl Emitter<'_> {
             Ty::Ref(false, of) => self.can_go(of, to, seen),
             Ty::Ref(true, _) => refuse(shown, "send the value itself, not a `&mut` to it"),
             Ty::Tuple(all) if all.is_empty() => {
-                if to == To::Remote { Ok(()) } else { refuse(shown, "`()` holds nothing to keep") }
+                if to.spreads() { Ok(()) } else { refuse(shown, "`()` holds nothing to keep") }
             }
             Ty::Tuple(_) | Ty::Array(..) | Ty::Slice(_) if flat => no_tables(),
             Ty::Tuple(all) => self.can_go_list(all, to, seen),
@@ -113,13 +121,13 @@ impl Emitter<'_> {
                 let name = &*def.name;
                 if matches!(def.kind, AdtKind::Class(_)) {
                     return match to {
-                        To::Remote | To::Any => Ok(()),
+                        To::Remote | To::Any | To::Args => Ok(()),
                         _ => refuse(shown, "an instance can't be stored: keep its name, or what is needed to make it again"),
                     };
                 }
                 if def.native {
                     let fits = match to {
-                        To::Any => name != "Signal",
+                        To::Any | To::Args => name != "Signal",
                         To::Remote => def.is_units() || REMOTE.contains(&name),
                         To::Attribute => def.is_units() || ATTRIBUTE.contains(&name),
                         To::Json => matches!(name, "Variant" | "Dictionary"),
@@ -268,6 +276,7 @@ impl Emitter<'_> {
                         "Connection" => "RBXScriptConnection",
                         "Thread" => "thread",
                         "ReceiptInfo" => "table",
+                        "Function" => "function",
                         name => name,
                     };
                     return Ok(format!("\treturn rt.read_typeof(x, {})\n", quote(word)));
