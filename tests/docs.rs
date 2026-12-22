@@ -1,4 +1,5 @@
-//! Builds every example in the documents, and compares the Luau that they show.
+//! Builds every example in the documents, and compares the Luau and the
+//! errors that they show.
 
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -62,15 +63,37 @@ fn the_examples_build() {
     }
 }
 
+/// Each example that is refused is followed by its error.
+#[test]
+fn the_errors_are_real() {
+    let text = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/README.md")).unwrap();
+    let text = text.replace("\r\n", "\n");
+    let blocks = blocks(&text);
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("docs_refused");
+    std::fs::create_dir_all(folder.join("src/server")).unwrap();
+    let mut count = 0;
+    for pair in blocks.windows(2).filter(|p| p[0].0 == "rust,refused") {
+        std::fs::write(folder.join("src/server/main.server.rs"), &pair[0].1).unwrap();
+        let args = ["check", "--fast"];
+        let out = Command::new(env!("CARGO_BIN_EXE_rattleluau")).args(args).arg(&folder).output().unwrap();
+        let said = String::from_utf8_lossy(&out.stderr).replace("\r\n", "\n");
+        assert!(!out.status.success() && said.contains(&pair[1].1), "not\n{}\nbut\n{said}", pair[1].1);
+        count += 1;
+    }
+    assert!(count > 0);
+}
+
 /// Links between the documents, and to files and headings in them.
 #[test]
 fn the_links_lead_somewhere() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR"));
     let read = |f: &Path| std::fs::read_to_string(f).unwrap().replace("\r\n", "\n");
-    for file in ["README.md", "docs/LANGUAGE.md"] {
+    for file in ["README.md", "CONTRIBUTING.md", "docs/LANGUAGE.md"] {
         let file = root.join(file);
         let text = read(&file);
-        for link in text.split("](").skip(1).filter_map(|t| t.split(')').next()) {
+        let markdown = text.split("](").skip(1).filter_map(|t| t.split(')').next());
+        let html = text.split("href=\"").skip(1).filter_map(|t| t.split('"').next());
+        for link in markdown.chain(html) {
             if link.starts_with("http") {
                 continue;
             }
