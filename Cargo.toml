@@ -1,0 +1,23 @@
+[package]
+name = "rattleluau"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Compiles Rattle's Rust dialect to readable Luau for Roblox."
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/Layfate/RattleLuau"
+readme = "README.md"
+keywords = ["rattle", "luau", "roblox", "transpiler", "compiler"]
+categories = ["compilers", "game-development"]
+
+[dependencies]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.dev]
+opt-level = 1
+
+[profile.release]
+lto = true
+codegen-units = 1
