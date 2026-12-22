@@ -172,7 +172,8 @@ const enums = new Map(
 );
 
 const tags = (x) => new Set((x.Tags ?? []).filter((t) => typeof t === "string"));
-const open = (x) => ["Deprecated", "Hidden", "NotScriptable"].every((t) => !tags(x).has(t));
+// `Hidden` only hides a member from Studio's windows: `BasePart.Position` is one.
+const open = (x) => ["Deprecated", "NotScriptable"].every((t) => !tags(x).has(t));
 const reads = (m) => (m.Security?.Read ?? m.Security ?? "None") === "None";
 const writes = (m) => m.Security === "None" || m.Security?.Write === "None";
 

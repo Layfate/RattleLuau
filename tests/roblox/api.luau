@@ -345,6 +345,13 @@ E Stopped
 C AnimationRigData Instance -
 F Inspect g:Array
 F LoadFromModel p:bool c:Instance
+C AnimationStreamTrack Instance -n
+P Animation c:TrackerStreamAnimation -r
+P FACSDataLod e:FACSDataLod -r
+P IsPlaying p:bool -r
+P Priority e:AnimationPriority -
+P WeightCurrent p:float -r
+P WeightTarget p:float -r
 C AnimationTrack Instance -n
 P Animation c:Animation -r
 P IsPlaying p:bool -r
@@ -1256,6 +1263,16 @@ P Color d:Color3 -
 P Cover p:float -
 P Density p:float -
 P Enabled p:bool -
+C Collaborator Instance -n
+P CFrame d:CFrame -
+P CollaboratorColor p:int -
+P CollaboratorColor3 d:Color3 -
+P CurDocGUID p:string -
+P CurScriptLineNumber p:int -
+P IsIdle p:bool -
+P Status e:CollaboratorStatus -
+P UserId p:int64 -
+P Username p:string -
 C CollectionService Instance -ns
 F AddTag p:null c:Instance p:string
 F CreateCollection d:CollectionHandle p:string c:Instance?
@@ -3033,6 +3050,8 @@ F SetEntryExample p:null p:string p:string p:string p:string
 F SetEntryKey p:null p:string p:string p:string p:string
 F SetEntrySource p:null p:string p:string p:string p:string
 F SetEntryValue p:null p:string p:string p:string p:string p:string
+C LodDataEntity Instance -n
+P EntityLodEnabled p:bool -
 C LogService Instance -ns
 F ClearOutput p:null
 F Error p:null p:string g:Dictionary?

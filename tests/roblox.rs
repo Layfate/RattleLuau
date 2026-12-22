@@ -14,7 +14,7 @@ fn luau() -> String {
 }
 
 fn build(file: &Path) -> Result<String, String> {
-    let out = Command::new(env!("CARGO_BIN_EXE_rattleluau")).arg(file).output().unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_rattleluau")).args(["build", "--fast", "-o", "-"]).arg(file).output().unwrap();
     let text = |b: &[u8]| String::from_utf8_lossy(b).replace("\r\n", "\n");
     if out.status.success() { Ok(text(&out.stdout)) } else { Err(text(&out.stderr)) }
 }

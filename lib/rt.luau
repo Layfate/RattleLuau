@@ -1779,6 +1779,15 @@ function rt.write_set(x)
 	return out
 end
 
+-- An argument from a script in Luau.
+function rt.arg(name, x, read)
+	local ok, value = try_read(read, x)
+	if not ok then
+		error(`{name}: {value}`, 3)
+	end
+	return value
+end
+
 function rt.read_or_nil(x, read)
 	if x == nil then
 		return nil

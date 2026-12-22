@@ -244,12 +244,14 @@ impl Parser {
     fn item(&mut self) -> Result<Option<Item>> {
         let attrs = self.attrs()?;
         let lo = self.span();
+        // `pub(crate)` counts as private: it only matters for what a ModuleScript returns.
+        let is_open = self.is_kw("pub") && !self.nth_is(1, "(");
         let is_pub = self.visibility()?;
         let skipped = attrs.iter().any(|a| matches!(&*a.name, "test" | "cfg"));
         let saved = std::mem::take(&mut self.scopes);
         let (name, kind) = self.item_kind(is_pub)?;
         let scopes = std::mem::replace(&mut self.scopes, saved);
-        let item = Item { attrs, is_pub, name, kind, span: lo.to(self.prev()), scopes };
+        let item = Item { attrs, is_pub: is_open, name, kind, span: lo.to(self.prev()), scopes };
         Ok((!skipped).then_some(item))
     }
 

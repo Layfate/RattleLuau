@@ -311,8 +311,16 @@ impl Accoutrement {
     pub fn new() -> Accoutrement { luau!("Instance.new(\"Accoutrement\")") }
     /// Copies the instance and everything inside it.
     pub fn clone(&self) -> Accoutrement { luau!("$self:Clone()") }
+    pub fn attachment_forward(&self) -> Vector3 { luau!("$self.AttachmentForward") }
+    pub fn set_attachment_forward(&self, value: Vector3) { luau!("$self.AttachmentForward = $value") }
     pub fn attachment_point(&self) -> CFrame { luau!("$self.AttachmentPoint") }
     pub fn set_attachment_point(&self, value: CFrame) { luau!("$self.AttachmentPoint = $value") }
+    pub fn attachment_pos(&self) -> Vector3 { luau!("$self.AttachmentPos") }
+    pub fn set_attachment_pos(&self, value: Vector3) { luau!("$self.AttachmentPos = $value") }
+    pub fn attachment_right(&self) -> Vector3 { luau!("$self.AttachmentRight") }
+    pub fn set_attachment_right(&self, value: Vector3) { luau!("$self.AttachmentRight = $value") }
+    pub fn attachment_up(&self) -> Vector3 { luau!("$self.AttachmentUp") }
+    pub fn set_attachment_up(&self, value: Vector3) { luau!("$self.AttachmentUp = $value") }
 }
 class!(Accessory: Accoutrement);
 impl Accessory {
@@ -512,6 +520,18 @@ impl AnimationRigData {
     pub fn inspect(&self) -> Vec<Variant> { luau!("$self:Inspect()") }
     pub fn load_from_model(&self, model: &Instance) -> bool { luau!("$self:LoadFromModel($model)") }
 }
+class!(AnimationStreamTrack: Instance);
+impl AnimationStreamTrack {
+    /// Copies the instance and everything inside it.
+    pub fn clone(&self) -> AnimationStreamTrack { luau!("$self:Clone()") }
+    pub fn animation(&self) -> Option<TrackerStreamAnimation> { luau!("$self.Animation") }
+    pub fn facs_data_lod(&self) -> Enum::FACSDataLod { luau!("$self.FACSDataLod") }
+    pub fn is_playing(&self) -> bool { luau!("$self.IsPlaying") }
+    pub fn priority(&self) -> Enum::AnimationPriority { luau!("$self.Priority") }
+    pub fn set_priority(&self, value: Enum::AnimationPriority) { luau!("$self.Priority = $value") }
+    pub fn weight_current(&self) -> f64 { luau!("$self.WeightCurrent") }
+    pub fn weight_target(&self) -> f64 { luau!("$self.WeightTarget") }
+}
 class!(AnimationTrack: Instance);
 impl AnimationTrack {
     /// Copies the instance and everything inside it.
@@ -693,6 +713,10 @@ impl Attachment {
     pub fn set_axis(&self, value: Vector3) { luau!("$self.Axis = $value") }
     pub fn cframe(&self) -> CFrame { luau!("$self.CFrame") }
     pub fn set_cframe(&self, value: CFrame) { luau!("$self.CFrame = $value") }
+    pub fn orientation(&self) -> Vector3 { luau!("$self.Orientation") }
+    pub fn set_orientation(&self, value: Vector3) { luau!("$self.Orientation = $value") }
+    pub fn position(&self) -> Vector3 { luau!("$self.Position") }
+    pub fn set_position(&self, value: Vector3) { luau!("$self.Position = $value") }
     pub fn secondary_axis(&self) -> Vector3 { luau!("$self.SecondaryAxis") }
     pub fn set_secondary_axis(&self, value: Vector3) { luau!("$self.SecondaryAxis = $value") }
     pub fn visible(&self) -> bool { luau!("$self.Visible") }
@@ -701,6 +725,10 @@ impl Attachment {
     pub fn set_world_axis(&self, value: Vector3) { luau!("$self.WorldAxis = $value") }
     pub fn world_cframe(&self) -> CFrame { luau!("$self.WorldCFrame") }
     pub fn set_world_cframe(&self, value: CFrame) { luau!("$self.WorldCFrame = $value") }
+    pub fn world_orientation(&self) -> Vector3 { luau!("$self.WorldOrientation") }
+    pub fn set_world_orientation(&self, value: Vector3) { luau!("$self.WorldOrientation = $value") }
+    pub fn world_position(&self) -> Vector3 { luau!("$self.WorldPosition") }
+    pub fn set_world_position(&self, value: Vector3) { luau!("$self.WorldPosition = $value") }
     pub fn world_secondary_axis(&self) -> Vector3 { luau!("$self.WorldSecondaryAxis") }
     pub fn set_world_secondary_axis(&self, value: Vector3) { luau!("$self.WorldSecondaryAxis = $value") }
     pub fn get_constraints(&self) -> Vec<Instance> { luau!("$self:GetConstraints()") }
@@ -712,6 +740,7 @@ impl Bone {
     pub fn clone(&self) -> Bone { luau!("$self:Clone()") }
     pub fn transform(&self) -> CFrame { luau!("$self.Transform") }
     pub fn set_transform(&self, value: CFrame) { luau!("$self.Transform = $value") }
+    pub fn transformed_cframe(&self) -> CFrame { luau!("$self.TransformedCFrame") }
     pub fn transformed_world_cframe(&self) -> CFrame { luau!("$self.TransformedWorldCFrame") }
 }
 class!(AudioAnalyzer: Instance);
@@ -1929,6 +1958,8 @@ impl Beam {
     pub fn set_light_emission(&self, value: f64) { luau!("$self.LightEmission = $value") }
     pub fn light_influence(&self) -> f64 { luau!("$self.LightInfluence") }
     pub fn set_light_influence(&self, value: f64) { luau!("$self.LightInfluence = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
     pub fn segments(&self) -> i32 { luau!("$self.Segments") }
     pub fn set_segments(&self, value: i32) { luau!("$self.Segments = $value") }
     pub fn texture(&self) -> String { luau!("$self.Texture") }
@@ -2234,6 +2265,27 @@ impl Clouds {
     pub fn set_density(&self, value: f64) { luau!("$self.Density = $value") }
     pub fn enabled(&self) -> bool { luau!("$self.Enabled") }
     pub fn set_enabled(&self, value: bool) { luau!("$self.Enabled = $value") }
+}
+class!(Collaborator: Instance);
+impl Collaborator {
+    /// Copies the instance and everything inside it.
+    pub fn clone(&self) -> Collaborator { luau!("$self:Clone()") }
+    pub fn cframe(&self) -> CFrame { luau!("$self.CFrame") }
+    pub fn set_cframe(&self, value: CFrame) { luau!("$self.CFrame = $value") }
+    pub fn collaborator_color3(&self) -> Color3 { luau!("$self.CollaboratorColor3") }
+    pub fn set_collaborator_color3(&self, value: Color3) { luau!("$self.CollaboratorColor3 = $value") }
+    pub fn cur_doc_guid(&self) -> String { luau!("$self.CurDocGUID") }
+    pub fn set_cur_doc_guid(&self, value: &str) { luau!("$self.CurDocGUID = $value") }
+    pub fn cur_script_line_number(&self) -> i32 { luau!("$self.CurScriptLineNumber") }
+    pub fn set_cur_script_line_number(&self, value: i32) { luau!("$self.CurScriptLineNumber = $value") }
+    pub fn is_idle(&self) -> bool { luau!("$self.IsIdle") }
+    pub fn set_is_idle(&self, value: bool) { luau!("$self.IsIdle = $value") }
+    pub fn status(&self) -> Enum::CollaboratorStatus { luau!("$self.Status") }
+    pub fn set_status(&self, value: Enum::CollaboratorStatus) { luau!("$self.Status = $value") }
+    pub fn user_id(&self) -> i64 { luau!("$self.UserId") }
+    pub fn set_user_id(&self, value: i64) { luau!("$self.UserId = $value") }
+    pub fn username(&self) -> String { luau!("$self.Username") }
+    pub fn set_username(&self, value: &str) { luau!("$self.Username = $value") }
 }
 class!(CollectionService: Instance);
 impl CollectionService {
@@ -2832,6 +2884,8 @@ impl AirController {
     pub fn set_balance_max_torque(&self, value: f64) { luau!("$self.BalanceMaxTorque = $value") }
     pub fn balance_speed(&self) -> f64 { luau!("$self.BalanceSpeed") }
     pub fn set_balance_speed(&self, value: f64) { luau!("$self.BalanceSpeed = $value") }
+    pub fn linear_impulse(&self) -> Vector3 { luau!("$self.LinearImpulse") }
+    pub fn set_linear_impulse(&self, value: Vector3) { luau!("$self.LinearImpulse = $value") }
     pub fn maintain_angular_momentum(&self) -> bool { luau!("$self.MaintainAngularMomentum") }
     pub fn set_maintain_angular_momentum(&self, value: bool) { luau!("$self.MaintainAngularMomentum = $value") }
     pub fn maintain_linear_momentum(&self) -> bool { luau!("$self.MaintainLinearMomentum") }
@@ -3375,6 +3429,8 @@ impl Explosion {
     pub fn set_destroy_joint_radius_percent(&self, value: f64) { luau!("$self.DestroyJointRadiusPercent = $value") }
     pub fn explosion_type(&self) -> Enum::ExplosionType { luau!("$self.ExplosionType") }
     pub fn set_explosion_type(&self, value: Enum::ExplosionType) { luau!("$self.ExplosionType = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
     pub fn position(&self) -> Vector3 { luau!("$self.Position") }
     pub fn set_position(&self, value: Vector3) { luau!("$self.Position = $value") }
     pub fn time_scale(&self) -> f64 { luau!("$self.TimeScale") }
@@ -3523,14 +3579,22 @@ impl Decal {
     pub fn set_emissive_strength(&self, value: f64) { luau!("$self.EmissiveStrength = $value") }
     pub fn emissive_tint(&self) -> Color3 { luau!("$self.EmissiveTint") }
     pub fn set_emissive_tint(&self, value: Color3) { luau!("$self.EmissiveTint = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
+    pub fn metalness_map(&self) -> String { luau!("$self.MetalnessMap") }
+    pub fn set_metalness_map(&self, value: &str) { luau!("$self.MetalnessMap = $value") }
     pub fn metalness_map_content(&self) -> Content { luau!("$self.MetalnessMapContent") }
     pub fn set_metalness_map_content(&self, value: Content) { luau!("$self.MetalnessMapContent = $value") }
+    pub fn normal_map(&self) -> String { luau!("$self.NormalMap") }
+    pub fn set_normal_map(&self, value: &str) { luau!("$self.NormalMap = $value") }
     pub fn normal_map_content(&self) -> Content { luau!("$self.NormalMapContent") }
     pub fn set_normal_map_content(&self, value: Content) { luau!("$self.NormalMapContent = $value") }
     pub fn resample_mode(&self) -> Enum::ResamplerMode { luau!("$self.ResampleMode") }
     pub fn set_resample_mode(&self, value: Enum::ResamplerMode) { luau!("$self.ResampleMode = $value") }
     pub fn rotation(&self) -> f64 { luau!("$self.Rotation") }
     pub fn set_rotation(&self, value: f64) { luau!("$self.Rotation = $value") }
+    pub fn roughness_map(&self) -> String { luau!("$self.RoughnessMap") }
+    pub fn set_roughness_map(&self, value: &str) { luau!("$self.RoughnessMap = $value") }
     pub fn roughness_map_content(&self) -> Content { luau!("$self.RoughnessMapContent") }
     pub fn set_roughness_map_content(&self, value: Content) { luau!("$self.RoughnessMapContent = $value") }
     pub fn texture(&self) -> String { luau!("$self.Texture") }
@@ -3602,6 +3666,8 @@ impl Fire {
     pub fn set_enabled(&self, value: bool) { luau!("$self.Enabled = $value") }
     pub fn heat(&self) -> f64 { luau!("$self.Heat") }
     pub fn set_heat(&self, value: f64) { luau!("$self.Heat = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
     pub fn secondary_color(&self) -> Color3 { luau!("$self.SecondaryColor") }
     pub fn set_secondary_color(&self, value: Color3) { luau!("$self.SecondaryColor = $value") }
     pub fn size(&self) -> f64 { luau!("$self.Size") }
@@ -4029,10 +4095,13 @@ impl TextButton {
     /// Copies the instance and everything inside it.
     pub fn clone(&self) -> TextButton { luau!("$self:Clone()") }
     pub fn content_text(&self) -> String { luau!("$self.ContentText") }
+    pub fn font(&self) -> Enum::Font { luau!("$self.Font") }
+    pub fn set_font(&self, value: Enum::Font) { luau!("$self.Font = $value") }
     pub fn font_face(&self) -> Font { luau!("$self.FontFace") }
     pub fn set_font_face(&self, value: Font) { luau!("$self.FontFace = $value") }
     pub fn line_height(&self) -> f64 { luau!("$self.LineHeight") }
     pub fn set_line_height(&self, value: f64) { luau!("$self.LineHeight = $value") }
+    pub fn localized_text(&self) -> String { luau!("$self.LocalizedText") }
     pub fn max_visible_graphemes(&self) -> i32 { luau!("$self.MaxVisibleGraphemes") }
     pub fn set_max_visible_graphemes(&self, value: i32) { luau!("$self.MaxVisibleGraphemes = $value") }
     pub fn open_type_features(&self) -> String { luau!("$self.OpenTypeFeatures") }
@@ -4107,10 +4176,13 @@ impl TextLabel {
     /// Copies the instance and everything inside it.
     pub fn clone(&self) -> TextLabel { luau!("$self:Clone()") }
     pub fn content_text(&self) -> String { luau!("$self.ContentText") }
+    pub fn font(&self) -> Enum::Font { luau!("$self.Font") }
+    pub fn set_font(&self, value: Enum::Font) { luau!("$self.Font = $value") }
     pub fn font_face(&self) -> Font { luau!("$self.FontFace") }
     pub fn set_font_face(&self, value: Font) { luau!("$self.FontFace = $value") }
     pub fn line_height(&self) -> f64 { luau!("$self.LineHeight") }
     pub fn set_line_height(&self, value: f64) { luau!("$self.LineHeight = $value") }
+    pub fn localized_text(&self) -> String { luau!("$self.LocalizedText") }
     pub fn max_visible_graphemes(&self) -> i32 { luau!("$self.MaxVisibleGraphemes") }
     pub fn set_max_visible_graphemes(&self, value: i32) { luau!("$self.MaxVisibleGraphemes = $value") }
     pub fn open_type_features(&self) -> String { luau!("$self.OpenTypeFeatures") }
@@ -4236,6 +4308,8 @@ impl TextBox {
     pub fn content_text(&self) -> String { luau!("$self.ContentText") }
     pub fn cursor_position(&self) -> i32 { luau!("$self.CursorPosition") }
     pub fn set_cursor_position(&self, value: i32) { luau!("$self.CursorPosition = $value") }
+    pub fn font(&self) -> Enum::Font { luau!("$self.Font") }
+    pub fn set_font(&self, value: Enum::Font) { luau!("$self.Font = $value") }
     pub fn font_face(&self) -> Font { luau!("$self.FontFace") }
     pub fn set_font_face(&self, value: Font) { luau!("$self.FontFace = $value") }
     pub fn line_height(&self) -> f64 { luau!("$self.LineHeight") }
@@ -4337,9 +4411,15 @@ impl VideoFrame {
     pub fn new() -> VideoFrame { luau!("Instance.new(\"VideoFrame\")") }
     /// Copies the instance and everything inside it.
     pub fn clone(&self) -> VideoFrame { luau!("$self:Clone()") }
+    pub fn internal_video_usage(&self) -> Enum::InternalVideoUsage { luau!("$self.InternalVideoUsage") }
+    pub fn set_internal_video_usage(&self, value: Enum::InternalVideoUsage) { luau!("$self.InternalVideoUsage = $value") }
+    pub fn internal_video_usage_label(&self) -> String { luau!("$self.InternalVideoUsageLabel") }
+    pub fn set_internal_video_usage_label(&self, value: &str) { luau!("$self.InternalVideoUsageLabel = $value") }
     pub fn is_loaded(&self) -> bool { luau!("$self.IsLoaded") }
     pub fn looped(&self) -> bool { luau!("$self.Looped") }
     pub fn set_looped(&self, value: bool) { luau!("$self.Looped = $value") }
+    pub fn maximum_resolution(&self) -> Enum::VideoSampleSize { luau!("$self.MaximumResolution") }
+    pub fn set_maximum_resolution(&self, value: Enum::VideoSampleSize) { luau!("$self.MaximumResolution = $value") }
     pub fn playing(&self) -> bool { luau!("$self.Playing") }
     pub fn set_playing(&self, value: bool) { luau!("$self.Playing = $value") }
     pub fn resolution(&self) -> Vector2 { luau!("$self.Resolution") }
@@ -4799,10 +4879,14 @@ impl GuiService {
     pub fn service() -> GuiService { luau!("@service GuiService") }
     pub fn auto_select_gui_enabled(&self) -> bool { luau!("$self.AutoSelectGuiEnabled") }
     pub fn set_auto_select_gui_enabled(&self, value: bool) { luau!("$self.AutoSelectGuiEnabled = $value") }
+    pub fn core_gui_navigation_enabled(&self) -> bool { luau!("$self.CoreGuiNavigationEnabled") }
+    pub fn set_core_gui_navigation_enabled(&self, value: bool) { luau!("$self.CoreGuiNavigationEnabled = $value") }
     pub fn gui_navigation_enabled(&self) -> bool { luau!("$self.GuiNavigationEnabled") }
     pub fn set_gui_navigation_enabled(&self, value: bool) { luau!("$self.GuiNavigationEnabled = $value") }
     pub fn menu_is_open(&self) -> bool { luau!("$self.MenuIsOpen") }
     pub fn preferred_text_size(&self) -> Enum::PreferredTextSize { luau!("$self.PreferredTextSize") }
+    pub fn preferred_transparency(&self) -> f64 { luau!("$self.PreferredTransparency") }
+    pub fn reduced_motion_enabled(&self) -> bool { luau!("$self.ReducedMotionEnabled") }
     pub fn selected_object(&self) -> Option<GuiObject> { luau!("$self.SelectedObject") }
     pub fn set_selected_object(&self, value: &GuiObject) { luau!("$self.SelectedObject = $value") }
     pub fn clear_selected_object(&self) { luau!("$self.SelectedObject = nil") }
@@ -4970,6 +5054,7 @@ impl Humanoid {
     pub fn set_target_point(&self, value: Vector3) { luau!("$self.TargetPoint = $value") }
     pub fn use_jump_power(&self) -> bool { luau!("$self.UseJumpPower") }
     pub fn set_use_jump_power(&self, value: bool) { luau!("$self.UseJumpPower = $value") }
+    pub fn uses_avatar_collider(&self) -> bool { luau!("$self.UsesAvatarCollider") }
     pub fn walk_speed(&self) -> f64 { luau!("$self.WalkSpeed") }
     pub fn set_walk_speed(&self, value: f64) { luau!("$self.WalkSpeed = $value") }
     pub fn walk_to_part(&self) -> Option<BasePart> { luau!("$self.WalkToPart") }
@@ -5618,6 +5703,8 @@ impl Motor6D {
     pub fn new() -> Motor6D { luau!("Instance.new(\"Motor6D\")") }
     /// Copies the instance and everything inside it.
     pub fn clone(&self) -> Motor6D { luau!("$self:Clone()") }
+    pub fn transform(&self) -> CFrame { luau!("$self.Transform") }
+    pub fn set_transform(&self, value: CFrame) { luau!("$self.Transform = $value") }
 }
 class!(VelocityMotor: JointInstance);
 impl VelocityMotor {
@@ -5830,6 +5917,13 @@ impl LocalizationTable {
     pub fn set_entry_key(&self, key: &str, source: &str, context: &str, new_key: &str) { luau!("$self:SetEntryKey($key, $source, $context, $new_key)") }
     pub fn set_entry_source(&self, key: &str, source: &str, context: &str, new_source: &str) { luau!("$self:SetEntrySource($key, $source, $context, $new_source)") }
     pub fn set_entry_value(&self, key: &str, source: &str, context: &str, locale_id: &str, text: &str) { luau!("$self:SetEntryValue($key, $source, $context, $locale_id, $text)") }
+}
+class!(LodDataEntity: Instance);
+impl LodDataEntity {
+    /// Copies the instance and everything inside it.
+    pub fn clone(&self) -> LodDataEntity { luau!("$self:Clone()") }
+    pub fn entity_lod_enabled(&self) -> bool { luau!("$self.EntityLodEnabled") }
+    pub fn set_entity_lod_enabled(&self, value: bool) { luau!("$self.EntityLodEnabled = $value") }
 }
 class!(LogService: Instance);
 impl LogService {
@@ -6352,6 +6446,8 @@ impl BasePart {
     pub fn set_front_surface(&self, value: Enum::SurfaceType) { luau!("$self.FrontSurface = $value") }
     pub fn left_surface(&self) -> Enum::SurfaceType { luau!("$self.LeftSurface") }
     pub fn set_left_surface(&self, value: Enum::SurfaceType) { luau!("$self.LeftSurface = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
     pub fn locked(&self) -> bool { luau!("$self.Locked") }
     pub fn set_locked(&self, value: bool) { luau!("$self.Locked = $value") }
     pub fn mass(&self) -> f64 { luau!("$self.Mass") }
@@ -6361,8 +6457,13 @@ impl BasePart {
     pub fn set_material(&self, value: Enum::Material) { luau!("$self.Material = $value") }
     pub fn material_variant(&self) -> String { luau!("$self.MaterialVariant") }
     pub fn set_material_variant(&self, value: &str) { luau!("$self.MaterialVariant = $value") }
+    pub fn orientation(&self) -> Vector3 { luau!("$self.Orientation") }
+    pub fn set_orientation(&self, value: Vector3) { luau!("$self.Orientation = $value") }
     pub fn pivot_offset(&self) -> CFrame { luau!("$self.PivotOffset") }
     pub fn set_pivot_offset(&self, value: CFrame) { luau!("$self.PivotOffset = $value") }
+    pub fn position(&self) -> Vector3 { luau!("$self.Position") }
+    pub fn set_position(&self, value: Vector3) { luau!("$self.Position = $value") }
+    pub fn receive_age(&self) -> f64 { luau!("$self.ReceiveAge") }
     pub fn reflectance(&self) -> f64 { luau!("$self.Reflectance") }
     pub fn set_reflectance(&self, value: f64) { luau!("$self.Reflectance = $value") }
     pub fn resize_increment(&self) -> i32 { luau!("$self.ResizeIncrement") }
@@ -6533,6 +6634,7 @@ impl MeshPart {
     pub fn clone(&self) -> MeshPart { luau!("$self:Clone()") }
     pub fn double_sided(&self) -> bool { luau!("$self.DoubleSided") }
     pub fn set_double_sided(&self, value: bool) { luau!("$self.DoubleSided = $value") }
+    pub fn has_skinned_mesh(&self) -> bool { luau!("$self.HasSkinnedMesh") }
     pub fn mesh_content(&self) -> Content { luau!("$self.MeshContent") }
     pub fn mesh_id(&self) -> String { luau!("$self.MeshId") }
     pub fn render_fidelity(&self) -> Enum::RenderFidelity { luau!("$self.RenderFidelity") }
@@ -6723,6 +6825,14 @@ impl Tool {
     pub fn set_enabled(&self, value: bool) { luau!("$self.Enabled = $value") }
     pub fn grip(&self) -> CFrame { luau!("$self.Grip") }
     pub fn set_grip(&self, value: CFrame) { luau!("$self.Grip = $value") }
+    pub fn grip_forward(&self) -> Vector3 { luau!("$self.GripForward") }
+    pub fn set_grip_forward(&self, value: Vector3) { luau!("$self.GripForward = $value") }
+    pub fn grip_pos(&self) -> Vector3 { luau!("$self.GripPos") }
+    pub fn set_grip_pos(&self, value: Vector3) { luau!("$self.GripPos = $value") }
+    pub fn grip_right(&self) -> Vector3 { luau!("$self.GripRight") }
+    pub fn set_grip_right(&self, value: Vector3) { luau!("$self.GripRight = $value") }
+    pub fn grip_up(&self) -> Vector3 { luau!("$self.GripUp") }
+    pub fn set_grip_up(&self, value: Vector3) { luau!("$self.GripUp = $value") }
     pub fn manual_activation_only(&self) -> bool { luau!("$self.ManualActivationOnly") }
     pub fn set_manual_activation_only(&self, value: bool) { luau!("$self.ManualActivationOnly = $value") }
     pub fn requires_handle(&self) -> bool { luau!("$self.RequiresHandle") }
@@ -7004,6 +7114,8 @@ impl ParticleEmitter {
     pub fn set_light_emission(&self, value: f64) { luau!("$self.LightEmission = $value") }
     pub fn light_influence(&self) -> f64 { luau!("$self.LightInfluence") }
     pub fn set_light_influence(&self, value: f64) { luau!("$self.LightInfluence = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
     pub fn locked_to_part(&self) -> bool { luau!("$self.LockedToPart") }
     pub fn set_locked_to_part(&self, value: bool) { luau!("$self.LockedToPart = $value") }
     pub fn orientation(&self) -> Enum::ParticleOrientation { luau!("$self.Orientation") }
@@ -7329,16 +7441,19 @@ impl Player {
     pub fn follow_user_id(&self) -> i64 { luau!("$self.FollowUserId") }
     pub fn frustum_streaming(&self) -> Enum::FrustumStreamingMode { luau!("$self.FrustumStreaming") }
     pub fn set_frustum_streaming(&self, value: Enum::FrustumStreamingMode) { luau!("$self.FrustumStreaming = $value") }
+    pub fn gameplay_paused(&self) -> bool { luau!("$self.GameplayPaused") }
     pub fn has_roblox_subscription(&self) -> bool { luau!("$self.HasRobloxSubscription") }
     pub fn has_verified_badge(&self) -> bool { luau!("$self.HasVerifiedBadge") }
     pub fn set_has_verified_badge(&self, value: bool) { luau!("$self.HasVerifiedBadge = $value") }
     pub fn health_display_distance(&self) -> f64 { luau!("$self.HealthDisplayDistance") }
     pub fn set_health_display_distance(&self, value: f64) { luau!("$self.HealthDisplayDistance = $value") }
+    pub fn locale_id(&self) -> String { luau!("$self.LocaleId") }
     pub fn membership_type(&self) -> Enum::MembershipType { luau!("$self.MembershipType") }
     pub fn name_display_distance(&self) -> f64 { luau!("$self.NameDisplayDistance") }
     pub fn set_name_display_distance(&self, value: f64) { luau!("$self.NameDisplayDistance = $value") }
     pub fn neutral(&self) -> bool { luau!("$self.Neutral") }
     pub fn set_neutral(&self, value: bool) { luau!("$self.Neutral = $value") }
+    pub fn party_id(&self) -> String { luau!("$self.PartyId") }
     pub fn presence(&self) -> Enum::PlayerPresence { luau!("$self.Presence") }
     pub fn replication_focus(&self) -> Option<Instance> { luau!("$self.ReplicationFocus") }
     pub fn set_replication_focus(&self, value: &Instance) { luau!("$self.ReplicationFocus = $value") }
@@ -7769,6 +7884,15 @@ impl RTAnimationTracker {
     pub fn new() -> RTAnimationTracker { luau!("Instance.new(\"RTAnimationTracker\")") }
     /// Copies the instance and everything inside it.
     pub fn clone(&self) -> RTAnimationTracker { luau!("$self:Clone()") }
+    pub fn active(&self) -> bool { luau!("$self.Active") }
+    pub fn set_active(&self, value: bool) { luau!("$self.Active = $value") }
+    pub fn enable_fallback_audio_input(&self) -> bool { luau!("$self.EnableFallbackAudioInput") }
+    pub fn set_enable_fallback_audio_input(&self, value: bool) { luau!("$self.EnableFallbackAudioInput = $value") }
+    pub fn session_name(&self) -> String { luau!("$self.SessionName") }
+    pub fn set_session_name(&self, value: &str) { luau!("$self.SessionName = $value") }
+    pub fn tracker_mode(&self) -> Enum::TrackerMode { luau!("$self.TrackerMode") }
+    pub fn tracker_type(&self) -> Enum::TrackerType { luau!("$self.TrackerType") }
+    pub fn set_tracker_type(&self, value: Enum::TrackerType) { luau!("$self.TrackerType = $value") }
     pub fn tracker_error(&self) -> Signal<(Enum::TrackerError, String)> { luau!("$self.TrackerError") }
     pub fn tracker_prompt(&self) -> Signal<(Enum::TrackerPromptEvent,)> { luau!("$self.TrackerPrompt") }
 }
@@ -7973,8 +8097,12 @@ impl RenderingTest {
     pub fn set_description(&self, value: &str) { luau!("$self.Description = $value") }
     pub fn field_of_view(&self) -> f64 { luau!("$self.FieldOfView") }
     pub fn set_field_of_view(&self, value: f64) { luau!("$self.FieldOfView = $value") }
+    pub fn orientation(&self) -> Vector3 { luau!("$self.Orientation") }
+    pub fn set_orientation(&self, value: Vector3) { luau!("$self.Orientation = $value") }
     pub fn perf_test(&self) -> bool { luau!("$self.PerfTest") }
     pub fn set_perf_test(&self, value: bool) { luau!("$self.PerfTest = $value") }
+    pub fn position(&self) -> Vector3 { luau!("$self.Position") }
+    pub fn set_position(&self, value: Vector3) { luau!("$self.Position = $value") }
     pub fn quality_auto(&self) -> bool { luau!("$self.QualityAuto") }
     pub fn set_quality_auto(&self, value: bool) { luau!("$self.QualityAuto = $value") }
     pub fn quality_level(&self) -> i32 { luau!("$self.QualityLevel") }
@@ -8356,6 +8484,8 @@ impl Smoke {
     pub fn set_color(&self, value: Color3) { luau!("$self.Color = $value") }
     pub fn enabled(&self) -> bool { luau!("$self.Enabled") }
     pub fn set_enabled(&self, value: bool) { luau!("$self.Enabled = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
     pub fn opacity(&self) -> f64 { luau!("$self.Opacity") }
     pub fn set_opacity(&self, value: f64) { luau!("$self.Opacity = $value") }
     pub fn rise_velocity(&self) -> f64 { luau!("$self.RiseVelocity") }
@@ -8405,6 +8535,8 @@ impl Sound {
     pub fn audio_content(&self) -> Content { luau!("$self.AudioContent") }
     pub fn set_audio_content(&self, value: Content) { luau!("$self.AudioContent = $value") }
     pub fn is_loaded(&self) -> bool { luau!("$self.IsLoaded") }
+    pub fn is_paused(&self) -> bool { luau!("$self.IsPaused") }
+    pub fn is_playing(&self) -> bool { luau!("$self.IsPlaying") }
     pub fn loop_region(&self) -> NumberRange { luau!("$self.LoopRegion") }
     pub fn set_loop_region(&self, value: NumberRange) { luau!("$self.LoopRegion = $value") }
     pub fn looped(&self) -> bool { luau!("$self.Looped") }
@@ -8630,8 +8762,12 @@ impl Sparkles {
     pub fn new() -> Sparkles { luau!("Instance.new(\"Sparkles\")") }
     /// Copies the instance and everything inside it.
     pub fn clone(&self) -> Sparkles { luau!("$self:Clone()") }
+    pub fn color(&self) -> Color3 { luau!("$self.Color") }
+    pub fn set_color(&self, value: Color3) { luau!("$self.Color = $value") }
     pub fn enabled(&self) -> bool { luau!("$self.Enabled") }
     pub fn set_enabled(&self, value: bool) { luau!("$self.Enabled = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
     pub fn sparkle_color(&self) -> Color3 { luau!("$self.SparkleColor") }
     pub fn set_sparkle_color(&self, value: Color3) { luau!("$self.SparkleColor = $value") }
     pub fn time_scale(&self) -> f64 { luau!("$self.TimeScale") }
@@ -8668,6 +8804,7 @@ impl StarterPack {
 class!(StarterPlayer: Instance);
 impl StarterPlayer {
     pub fn service() -> StarterPlayer { luau!("@service StarterPlayer") }
+    pub fn allow_custom_animations(&self) -> bool { luau!("$self.AllowCustomAnimations") }
     pub fn auto_jump_enabled(&self) -> bool { luau!("$self.AutoJumpEnabled") }
     pub fn set_auto_jump_enabled(&self, value: bool) { luau!("$self.AutoJumpEnabled = $value") }
     pub fn camera_max_zoom_distance(&self) -> f64 { luau!("$self.CameraMaxZoomDistance") }
@@ -9163,6 +9300,8 @@ impl BubbleChatConfiguration {
     pub fn set_bubbles_spacing(&self, value: f64) { luau!("$self.BubblesSpacing = $value") }
     pub fn enabled(&self) -> bool { luau!("$self.Enabled") }
     pub fn set_enabled(&self, value: bool) { luau!("$self.Enabled = $value") }
+    pub fn font(&self) -> Enum::Font { luau!("$self.Font") }
+    pub fn set_font(&self, value: Enum::Font) { luau!("$self.Font = $value") }
     pub fn font_face(&self) -> Font { luau!("$self.FontFace") }
     pub fn set_font_face(&self, value: Font) { luau!("$self.FontFace = $value") }
     pub fn local_player_studs_offset(&self) -> Vector3 { luau!("$self.LocalPlayerStudsOffset") }
@@ -9496,6 +9635,8 @@ impl Trail {
     pub fn set_light_emission(&self, value: f64) { luau!("$self.LightEmission = $value") }
     pub fn light_influence(&self) -> f64 { luau!("$self.LightInfluence") }
     pub fn set_light_influence(&self, value: f64) { luau!("$self.LightInfluence = $value") }
+    pub fn local_transparency_modifier(&self) -> f64 { luau!("$self.LocalTransparencyModifier") }
+    pub fn set_local_transparency_modifier(&self, value: f64) { luau!("$self.LocalTransparencyModifier = $value") }
     pub fn max_length(&self) -> f64 { luau!("$self.MaxLength") }
     pub fn set_max_length(&self, value: f64) { luau!("$self.MaxLength = $value") }
     pub fn min_length(&self) -> f64 { luau!("$self.MinLength") }
@@ -10193,10 +10334,16 @@ impl VideoPlayer {
     pub fn new() -> VideoPlayer { luau!("Instance.new(\"VideoPlayer\")") }
     /// Copies the instance and everything inside it.
     pub fn clone(&self) -> VideoPlayer { luau!("$self:Clone()") }
+    pub fn internal_video_usage(&self) -> Enum::InternalVideoUsage { luau!("$self.InternalVideoUsage") }
+    pub fn set_internal_video_usage(&self, value: Enum::InternalVideoUsage) { luau!("$self.InternalVideoUsage = $value") }
+    pub fn internal_video_usage_label(&self) -> String { luau!("$self.InternalVideoUsageLabel") }
+    pub fn set_internal_video_usage_label(&self, value: &str) { luau!("$self.InternalVideoUsageLabel = $value") }
     pub fn is_loaded(&self) -> bool { luau!("$self.IsLoaded") }
     pub fn is_playing(&self) -> bool { luau!("$self.IsPlaying") }
     pub fn looping(&self) -> bool { luau!("$self.Looping") }
     pub fn set_looping(&self, value: bool) { luau!("$self.Looping = $value") }
+    pub fn maximum_resolution(&self) -> Enum::VideoSampleSize { luau!("$self.MaximumResolution") }
+    pub fn set_maximum_resolution(&self, value: Enum::VideoSampleSize) { luau!("$self.MaximumResolution = $value") }
     pub fn playback_speed(&self) -> f64 { luau!("$self.PlaybackSpeed") }
     pub fn set_playback_speed(&self, value: f64) { luau!("$self.PlaybackSpeed = $value") }
     pub fn resolution(&self) -> Vector2 { luau!("$self.Resolution") }

@@ -13,6 +13,11 @@ const ROBLOX: [&str; 3] = [
     include_str!("../lib/roblox_api.rs"),
 ];
 
+/// The crate `roblox` for `rustc`, whose functions only have types.
+pub fn roblox_crate() -> String {
+    expand(&[include_str!("../lib/roblox_macros.rs"), ROBLOX[0], ROBLOX[2]].concat())
+}
+
 pub fn roblox() -> String {
     ROBLOX.concat()
 }

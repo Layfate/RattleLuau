@@ -10,6 +10,9 @@ pub struct Span {
 }
 
 impl Span {
+    /// Nowhere in a file.
+    pub const NONE: Span = Span { lo: u32::MAX, hi: u32::MAX };
+
     pub fn to(self, end: Span) -> Span {
         Span { lo: self.lo, hi: end.hi.max(self.lo) }
     }
@@ -61,7 +64,15 @@ impl SourceMap {
         start
     }
 
+    /// Whether any file has the word in it.
+    pub fn mentions(&self, word: &str) -> bool {
+        self.files.iter().any(|f| f.text.contains(word))
+    }
+
     fn file(&self, pos: u32) -> Option<&SourceFile> {
+        if pos == Span::NONE.lo {
+            return None;
+        }
         self.files.iter().rev().find(|f| f.start <= pos)
     }
 

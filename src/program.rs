@@ -144,6 +144,7 @@ pub struct ConstDef {
     pub ty: TyAst,
     pub value: Option<Rc<Expr>>,
     pub is_static: bool,
+    pub is_pub: bool,
     pub span: Span,
 }
 
@@ -394,6 +395,7 @@ impl Program {
                 ItemKind::Impl(decl) => pending.impls.push((module, decl, span)),
                 ItemKind::Const(ty, value) => {
                     let id = self.add_const(&name, module, Parent::None, ty, Some(value), span);
+                    self.consts[id].is_pub = item.is_pub;
                     self.bind(module, &name, Binding::Const(id), true, span)?;
                 }
                 ItemKind::Static(ty, value) => {
@@ -446,7 +448,7 @@ impl Program {
         value: Option<Rc<Expr>>,
         span: Span,
     ) -> usize {
-        self.consts.push(ConstDef { name: name.clone(), module, parent, ty, value, is_static: false, span });
+        self.consts.push(ConstDef { name: name.clone(), module, parent, ty, value, is_static: false, is_pub: false, span });
         self.consts.len() - 1
     }
 

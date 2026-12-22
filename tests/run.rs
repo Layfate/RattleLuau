@@ -100,7 +100,7 @@ fn native(file: &Path, dir: &Path) -> Result<Ran, String> {
 }
 
 fn translated(file: &Path, dir: &Path) -> Result<Ran, String> {
-    let made = run(Command::new(env!("CARGO_BIN_EXE_rattleluau")).arg(file))?;
+    let made = run(Command::new(env!("CARGO_BIN_EXE_rattleluau")).args(["build", "--fast", "-o", "-"]).arg(file))?;
     if !made.status.success() {
         return Err(format!("RattleLuau refuses it:\n{}", text(&made.stderr)));
     }

@@ -150,6 +150,16 @@ impl DataModel {
     pub fn bind_to_close<F: FnMut() + 'static>(&self, f: F) { luau!("$self:BindToClose($f)") }
 }
 
+impl AnimationTrack {
+    /// Fires with the marker's value when the animation reaches a marker with this name.
+    pub fn get_marker_reached_signal(&self, name: &str) -> Signal<(String,)> { luau!("$self:GetMarkerReachedSignal($name)") }
+}
+
+impl BasePart {
+    /// Whether `set_network_owner` would work here.
+    pub fn can_set_network_ownership(&self) -> bool { luau!("($self:CanSetNetworkOwnership())") }
+}
+
 impl CollectionService {
     pub fn get_instance_added_signal(&self, tag: &str) -> Signal<(Instance,)> { luau!("$self:GetInstanceAddedSignal($tag)") }
     pub fn get_instance_removed_signal(&self, tag: &str) -> Signal<(Instance,)> { luau!("$self:GetInstanceRemovedSignal($tag)") }
@@ -163,6 +173,10 @@ impl ContextActionService {
     /// Calls `f` with the action's name, what happened and the input.
     pub fn bind_action<F: FnMut(String, Enum::UserInputState, InputObject) + 'static>(&self, name: &str, f: F, touch_button: bool, keys: &[Enum::KeyCode]) {
         luau!("$self:BindAction($name, $f, $touch_button, table.unpack($keys))")
+    }
+    /// As `bind_action`, before the actions with a lower priority.
+    pub fn bind_action_at_priority<F: FnMut(String, Enum::UserInputState, InputObject) + 'static>(&self, name: &str, f: F, touch_button: bool, priority: i32, keys: &[Enum::KeyCode]) {
+        luau!("$self:BindActionAtPriority($name, $f, $touch_button, $priority, table.unpack($keys))")
     }
 }
 
@@ -222,6 +236,17 @@ impl RemoteFunction {
     /// Answers the clients' `invoke_server`. What isn't a `T` gets an error.
     pub fn set_on_server_invoke<T: Data, R: Data, F: FnMut(Player, T) -> R + 'static>(&self, f: F) {
         luau!("$self.OnServerInvoke = rt.respond($self, $f, $reader(T, remote), $count(T), $writer(R, remote), $count(R), true)")
+    }
+}
+
+impl RemoteFunction {
+    /// Asks a client, and waits for its answer. A client may never answer, or lie.
+    pub fn invoke_client<T: Data, R: Data>(&self, player: &Player, data: T) -> Result<R, String> {
+        luau!("rt.answer($reader(R, remote), $count(R), pcall($self.InvokeClient, $self, $player, $send(data, T, remote)))")
+    }
+    /// Answers the server's `invoke_client`.
+    pub fn set_on_client_invoke<T: Data, R: Data, F: FnMut(T) -> R + 'static>(&self, f: F) {
+        luau!("$self.OnClientInvoke = rt.respond($self, $f, $reader(T, remote), $count(T), $writer(R, remote), $count(R), false)")
     }
 }
 

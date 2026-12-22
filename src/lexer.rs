@@ -30,6 +30,21 @@ pub struct Lexed {
     pub contracts: usize,
 }
 
+/// The text of a `.rt` file with spaces for its contracts and proofs, for `rustc`.
+pub fn without_contracts(src: &str) -> String {
+    let mut lexer = Lexer { src, at: 0, start: 0, tokens: Vec::new(), contracts: 0, dropped: Vec::new() };
+    // What doesn't lex was reported before.
+    while lexer.token(true).unwrap_or(false) {}
+    let mut out = String::with_capacity(src.len());
+    let mut at = 0;
+    for (from, to) in lexer.dropped {
+        out.push_str(&src[at..from]);
+        out.extend(src[from..to].chars().map(|c| if c == '\n' { '\n' } else { ' ' }));
+        at = to;
+    }
+    out + &src[at..]
+}
+
 // Longest first.
 const PUNCTS: &[&str] = &[
     "<<=", ">>=", "...", "..=", "::", "->", "=>", "==", "!=", "<=", ">=", "&&", "||", "+=", "-=", "*=", "/=", "%=",
@@ -38,7 +53,7 @@ const PUNCTS: &[&str] = &[
 ];
 
 pub fn lex(src: &str, start: u32, contracts: bool) -> Result<Lexed> {
-    let mut lexer = Lexer { src, at: 0, start, tokens: Vec::new(), contracts: 0 };
+    let mut lexer = Lexer { src, at: 0, start, tokens: Vec::new(), contracts: 0, dropped: Vec::new() };
     if let Some(rest) = src.strip_prefix('\u{feff}') {
         lexer.at = src.len() - rest.len();
     }
@@ -57,6 +72,8 @@ struct Lexer<'a> {
     start: u32,
     tokens: Vec<Token>,
     contracts: usize,
+    /// Where the contracts were.
+    dropped: Vec<(usize, usize)>,
 }
 
 fn is_start(c: char) -> bool {
@@ -186,6 +203,7 @@ impl<'a> Lexer<'a> {
             }
         }
         self.contracts += 1;
+        self.dropped.push((from, self.at));
         Ok(true)
     }
 
