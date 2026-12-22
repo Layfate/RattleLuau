@@ -179,7 +179,36 @@ fn is_path(s: &str) -> bool {
     s.chars().all(|c| c.is_alphanumeric() || matches!(c, '_' | '.'))
 }
 
+/// `if a then true else b` and the like, as `a or b`.
+fn as_logic(cond: &V, yes: &V, no: &V) -> Option<V> {
+    let eff = cond.eff.max(yes.eff).max(no.eff);
+    let join = |a: &V, word: &str, b: &V, level| {
+        V::new(format!("{} {word} {}", a.at(level), b.at(level + 1)), level, eff)
+    };
+    Some(match (&*yes.s, &*no.s) {
+        ("true", "false") => cond.clone(),
+        ("false", "true") => negate(cond),
+        (_, "false") => join(cond, "and", yes, prec::AND),
+        ("true", _) => join(cond, "or", no, prec::OR),
+        ("false", _) => join(&negate(cond), "and", no, prec::AND),
+        _ => return None,
+    })
+}
+
 fn conj(all: &[V]) -> V {
+    // `x ~= nil and x == 1` says the same as `x == 1`.
+    let implied = |i: usize| {
+        let tested = all[i].s.strip_suffix(" ~= nil");
+        tested.is_some_and(|x| {
+            let next = all.get(i + 1).and_then(|v| v.s.strip_prefix(x)?.strip_prefix(" == "));
+            next.is_some_and(|to| to != "nil" && !to.contains(' '))
+        })
+    };
+    if let Some(i) = (0..all.len()).find(|i| implied(*i)) {
+        let mut rest = all.to_vec();
+        rest.remove(i);
+        return conj(&rest);
+    }
     match all {
         [] => V::literal("true"),
         [one] => one.clone(),
@@ -2357,6 +2386,12 @@ impl<'e, 'a> FnCx<'e, 'a> {
         if clean && length < 100 {
             if let [only] = &branches[..] {
                 return Ok(only.value.clone());
+            }
+            if let ([Branch { cond: Some(cond), value: yes, .. }, Branch { cond: None, value: no, .. }], Ty::Bool) =
+                (&branches[..], &e.ty)
+                && let Some(v) = as_logic(cond, yes, no)
+            {
+                return Ok(v);
             }
             let mut out = String::new();
             let mut eff = Eff::Const;
