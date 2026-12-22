@@ -225,7 +225,6 @@ impl Owners {
 const SPARE: char = '\u{1}';
 
 fn tidy(lines: Lines) -> Lines {
-    let is_word = |c: char| c.is_alphanumeric() || c == '_';
     let mut out: Lines = Vec::with_capacity(lines.len());
     for (i, (depth, line)) in lines.iter().enumerate() {
         let Some(line) = line.strip_prefix(SPARE) else {
@@ -234,11 +233,35 @@ fn tidy(lines: Lines) -> Lines {
         };
         let name = line.trim_start_matches("local ").split(' ').next().unwrap_or("");
         let scope = lines[i + 1..].iter().take_while(|(d, _)| d >= depth);
-        if scope.into_iter().any(|(_, l)| l.split(|c| !is_word(c)).any(|w| w == name)) {
+        if scope.into_iter().any(|(_, l)| mentions(l, name)) {
             out.push((*depth, line.into()));
         }
     }
     out
+}
+
+/// Whether a line may use a variable: its name in text or after a dot doesn't.
+fn mentions(line: &str, name: &str) -> bool {
+    // Text in backticks can hold code, so every word in it counts.
+    let plain = !line.contains('`');
+    let is_word = |c: char| c.is_alphanumeric() || c == '_';
+    let (mut from, mut quoted, mut escaped) = (0, false, false);
+    for (i, c) in line.char_indices().chain([(line.len(), ' ')]) {
+        if is_word(c) && !quoted {
+            continue;
+        }
+        let before = &line[..from];
+        let field = before.ends_with('.') && !before.ends_with("..");
+        if !quoted && !field && &line[from..i] == name {
+            return true;
+        }
+        if plain && c == '"' && !escaped {
+            quoted = !quoted;
+        }
+        escaped = quoted && c == '\\' && !escaped;
+        from = i + c.len_utf8();
+    }
+    false
 }
 
 fn is_ident(s: &str) -> bool {
@@ -3519,4 +3542,28 @@ fn table(all: &[V]) -> V {
     }
     let v = braces(&parts);
     V::new(v, prec::LITERAL, eff)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mentions;
+
+    #[test]
+    fn finds_uses_of_a_name() {
+        for line in [
+            "path",
+            "f(path)",
+            "x = path.y",
+            "\"a\" .. path",
+            "a..path",
+            "`no {path}`",
+            "`\"{path}\"`",
+            "f(\"\\\"\", path)",
+        ] {
+            assert!(mentions(line, "path"), "{line}");
+        }
+        for line in ["paths", "x.path", "f(\"no path\")", "f(\"\\\" path\")", "\"\\\\ path\"", "my_path", ""] {
+            assert!(!mentions(line, "path"), "{line}");
+        }
+    }
 }

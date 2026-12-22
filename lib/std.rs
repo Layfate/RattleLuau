@@ -66,7 +66,13 @@ pub mod __rt {
 
 pub mod marker {
     pub trait Copy: Clone {}
-    pub struct PhantomData<T>(T);
+    // It has no `Debug`, which would have to write the type's whole path.
+    pub struct PhantomData<T>;
+    impl<T> Clone for PhantomData<T> { fn clone(&self) -> Self { PhantomData } }
+    impl<T> Copy for PhantomData<T> {}
+    impl<T> Default for PhantomData<T> { fn default() -> Self { PhantomData } }
+    impl<T> PartialEq for PhantomData<T> { fn eq(&self, o: &Self) -> bool { true } }
+    impl<T> Eq for PhantomData<T> {}
     impl<T> Copy for &T {}
     impl<T: Copy> Copy for Option<T> {}
     impl<T: Copy, E: Copy> Copy for Result<T, E> {}
@@ -405,6 +411,12 @@ pub mod cmp {
         fn partial_cmp(&self, o: &&U) -> Option<Ordering> { T::partial_cmp(*self, *o) }
     }
     impl<T: Ord> Ord for &T { fn cmp(&self, o: &&T) -> Ordering { T::cmp(*self, *o) } }
+    impl<T: PartialEq<U>, U> PartialEq<&mut U> for &mut T { fn eq(&self, o: &&mut U) -> bool { **self == **o } }
+    impl<T: Eq> Eq for &mut T {}
+    impl<T: PartialOrd<U>, U> PartialOrd<&mut U> for &mut T {
+        fn partial_cmp(&self, o: &&mut U) -> Option<Ordering> { T::partial_cmp(&**self, &**o) }
+    }
+    impl<T: Ord> Ord for &mut T { fn cmp(&self, o: &&mut T) -> Ordering { T::cmp(&**self, &**o) } }
 
     impl<T: PartialEq> PartialEq for Option<T> {
         fn eq(&self, o: &Option<T>) -> bool {
@@ -721,8 +733,10 @@ pub mod option {
         pub fn cloned(self) -> Option<T> { match self { Some(x) => Some(x.clone()), None => None } }
         pub fn copied(self) -> Option<T> { match self { Some(x) => Some(x.clone()), None => None } }
     }
+    impl<T: Clone> Option<&mut T> {
+        pub fn cloned(self) -> Option<T> { match self { Some(x) => Some(T::clone(x)), None => None } }
+    }
     impl<T: Copy> Option<&mut T> {
-        pub fn cloned(self) -> Option<T> { match self { Some(x) => Some(*x), None => None } }
         pub fn copied(self) -> Option<T> { match self { Some(x) => Some(*x), None => None } }
     }
     impl<T> Option<T> {

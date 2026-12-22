@@ -33,6 +33,13 @@ pub fn derive(item: &Item, native: bool) -> Result<Vec<ImplDecl>> {
             "Copy" => ("std::marker::Copy", String::new()),
             "Eq" => ("std::cmp::Eq", String::new()),
             "PartialEq" => ("std::cmp::PartialEq", shape.eq_text()),
+            "PartialOrd" | "Ord" if is_enum && shape.numbered() && !shape.units() => {
+                return Err(Diag::new(
+                    span,
+                    format!("RattleLuau can't derive `{name}` for an enum with both numbers and fields"),
+                )
+                .help("Rust orders it by the numbers: remove them, or write the impl"));
+            }
             "PartialOrd" => ("std::cmp::PartialOrd", shape.cmp_text(true)),
             "Ord" => ("std::cmp::Ord", shape.cmp_text(false)),
             "Hash" => ("std::hash::Hash", shape.hash_text()),
@@ -89,6 +96,10 @@ impl Shape<'_> {
         self.is_enum && !self.variants.is_empty() && self.variants.iter().all(|v| matches!(v.fields, Fields::Unit))
     }
 
+    fn numbered(&self) -> bool {
+        self.variants.iter().any(|v| v.discriminant.is_some())
+    }
+
     fn path(&self, v: &VariantDecl) -> String {
         if self.is_enum { format!("Self::{}", v.name) } else { "Self".into() }
     }
@@ -133,10 +144,14 @@ impl Shape<'_> {
         format!("fn eq(&self, other: &Self) -> bool {{ match (self, other) {{ {arms} }} }}")
     }
 
-    /// The variant's position, as an expression on `of`.
+    /// What orders the variants, as an expression on `of`. That is their
+    /// numbers, which follow their positions unless the enum gives its own.
     fn position(&self, of: &str) -> String {
+        if self.units() && self.numbered() {
+            return format!("*{of} as i64");
+        }
         let arms: String =
-            self.variants.iter().enumerate().map(|(i, v)| format!("{} {{ .. }} => {i}usize, ", self.path(v))).collect();
+            self.variants.iter().enumerate().map(|(i, v)| format!("{} {{ .. }} => {i}i64, ", self.path(v))).collect();
         format!("match {of} {{ {arms} }}")
     }
 
@@ -153,7 +168,7 @@ impl Shape<'_> {
             let (a, b) = (self.position("self"), self.position("other"));
             let _ = write!(
                 body,
-                "let (a, b): (usize, usize) = ({a}, {b}); if a != b {{ return std::cmp::{of}::{name}(&a, &b); }} "
+                "let (a, b): (i64, i64) = ({a}, {b}); if a != b {{ return std::cmp::{of}::{name}(&a, &b); }} "
             );
         }
         let mut arms = String::new();

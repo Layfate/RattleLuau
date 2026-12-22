@@ -194,6 +194,21 @@ fn a_module_can_be_required() {
     assert_eq!(got, expected);
 }
 
+/// `luau!` in a script passes `cargo check` too.
+#[test]
+fn a_script_can_hold_luau() {
+    let p = Project::new("luau");
+    p.file(
+        "src/a.server.rs",
+        "use roblox::*;\n\
+         #[allow(unused_variables)]\nfn wave(x: f64) -> f64 { luau!(\"math.sin($x) * 2\") }\n\
+         fn main() { println!(\"{}\", wave(1.0)); }\n",
+    );
+    let out = p.good(&["build"]);
+    assert!(!out.contains("warning"), "{out}");
+    contains(&p.read("out/a.server.luau"), "math.sin(1) * 2");
+}
+
 #[test]
 fn one_file_alone() {
     let p = Project::new("file");

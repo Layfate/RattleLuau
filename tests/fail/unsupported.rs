@@ -28,3 +28,6 @@ fn main() { let mut v = vec![1, 2, 3]; let (a, b) = v.split_at_mut(1); }
 fn main() {}
 //# files
 fn main() { let t = std::fs::read_to_string("a"); }
+//# thread_local
+thread_local! { static N: i32 = 5; }
+fn main() {}

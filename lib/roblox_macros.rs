@@ -4,6 +4,9 @@
 //! running them as native code panics.
 #![allow(warnings)]
 
+/// Luau to write in place of a call, as the whole body of a function: `$x` is the
+/// parameter `x`. RattleLuau trusts the types that the function gives.
+#[macro_export]
 macro_rules! luau {
     ($text:literal, $value:expr) => { $value };
     ($($text:tt)*) => { panic!("this only runs in Roblox") };

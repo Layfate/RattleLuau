@@ -148,3 +148,11 @@ error: expected `bool`, found `integer`
 2 | fn b() { let y: bool = 1; }
   |                        ^
 
+//# order of numbered variants with fields
+error: RattleLuau can't derive `PartialOrd` for an enum with both numbers and fields
+ --> types.rs:2:2
+  |
+2 | #[derive(PartialEq, PartialOrd)]
+  |  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: Rust orders it by the numbers: remove them, or write the impl
+

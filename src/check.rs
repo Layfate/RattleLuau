@@ -1106,7 +1106,16 @@ impl<'a> Checker<'a> {
                 }
             }
         }
-        let f = self.expr(f, None)?;
+        // A closure that is called on the spot gives what the call should, as in
+        // `let r: Result<i32, String> = (|| { .. })();`.
+        let sig = match (&*f.kind, want) {
+            (ExprKind::Closure { params, .. }, Some(want)) if !self.s.is_open(want) => {
+                let inputs: Vec<Ty> = params.iter().map(|_| self.s.fresh()).collect();
+                Some(Ty::Fn(inputs.into(), Rc::new(want.clone())))
+            }
+            _ => None,
+        };
+        let f = self.expr(f, sig.as_ref())?;
         self.call_value(f, args, want, span)
     }
 
@@ -1956,6 +1965,14 @@ impl<'a> Checker<'a> {
         match stmt {
             ast::Stmt::Expr(e, semi) => {
                 let value = self.expr(e, (!semi).then_some(&Ty::unit()))?;
+                // Nothing says what `Err(..)?;` would give if it went on.
+                if let ExprKind::Try(of) = &*e.kind
+                    && let ExprKind::Call(f, _) = &*of.kind
+                    && matches!(&*f.kind, ExprKind::Path(p) if p.segs.last().is_some_and(|s| &*s.name == "Err"))
+                    && self.s.is_open(&value.ty)
+                {
+                    self.s.unify(&value.ty, &Ty::unit());
+                }
                 Ok(Stmt::Expr(if *semi { value } else { self.coerce(value, &Ty::unit())? }))
             }
             ast::Stmt::Let { pat, ty, init, els, span } => {

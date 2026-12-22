@@ -47,3 +47,8 @@ fn main() { let a = 5; if a == "5" {} }
 fn a() { let x: i32 = true; }
 fn b() { let y: bool = 1; }
 fn main() {}
+//# order of numbered variants with fields
+#[repr(u8)]
+#[derive(PartialEq, PartialOrd)]
+enum E { A(i32) = 2, B = 1 }
+fn main() {}

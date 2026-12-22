@@ -289,7 +289,7 @@ impl Parser {
         let Tok::Ident(w) = self.tok() else { return false };
         match &**w {
             "fn" | "struct" | "enum" | "trait" | "impl" | "use" | "mod" | "static" | "type" | "pub" | "extern" => true,
-            "macro_rules" => self.nth_is(1, "!"),
+            "macro_rules" | "thread_local" => self.nth_is(1, "!"),
             "const" => !self.nth_is(1, "{"),
             "unsafe" | "async" => self.nth_kw(1, "fn") || self.nth_kw(1, "impl") || self.nth_kw(1, "trait"),
             _ => false,
@@ -437,6 +437,8 @@ impl Parser {
             }
             "macro_rules" => Err(Diag::new(span, "RattleLuau doesn't support `macro_rules!` yet")
                 .help("write a function, or repeat the code")),
+            "thread_local" => Err(Diag::new(span, "RattleLuau doesn't support `thread_local!`")
+                .help("make the value in `main`, in an `Rc<RefCell<_>>` if several functions change it")),
             "unsafe" => Err(Diag::new(span, "RattleLuau doesn't support `unsafe` code")
                 .help("Luau has no raw memory; use safe Rust")),
             "async" => Err(Diag::new(span, "RattleLuau doesn't support `async`")

@@ -94,3 +94,11 @@ error: can't find a type named `std::fs`
   |                     ^^^^^^^^^^^^^^^^^^^^^^^
   = help: Roblox scripts can't reach the computer that they run on
 
+//# thread_local
+error: RattleLuau doesn't support `thread_local!`
+ --> unsupported.rs:1:1
+  |
+1 | thread_local! { static N: i32 = 5; }
+  | ^^^^^^^^^^^^
+  = help: make the value in `main`, in an `Rc<RefCell<_>>` if several functions change it
+
