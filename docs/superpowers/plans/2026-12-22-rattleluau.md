@@ -17,11 +17,11 @@
 5. A `move` closure that captures a `mut` number: it has its own copy.
 
 ## Tasks
-- [ ] 1. `span.rs`, `lexer.rs`, `ast.rs`, `parser.rs`: `parse(file, src) -> Result<ast::File, Diag>`; contracts in `.rt` skipped.
-- [ ] 2. `items.rs`, `derive.rs`: modules, `use`, definitions, derives written as Rust text.
-- [ ] 3. `types.rs`, `infer.rs`, `check.rs`: typed bodies (`hir.rs`), method lookup, coercions, exhaustiveness.
-- [ ] 4. `lib/std.rs`, `lib/rt.luau`, `emit.rs`: monomorphize and print.
-- [ ] 5. `tests/run` differential harness: the five review-focus programs first.
-- [ ] 6. `tools/apigen.mjs`, `lib/roblox.rs`: the API as a crate; `tests/roblox`.
-- [ ] 7. `project.rs`, `main.rs`: `new`, `build`, `check` (with `cargo check`), `watch`.
-- [ ] 8. README, language reference, CI, example game.
+- [x] 1. `span.rs`, `lexer.rs`, `ast.rs`, `parser.rs`: `parse(file, src) -> Result<ast::File, Diag>`; contracts in `.rt` skipped.
+- [x] 2. `items.rs`, `derive.rs`: modules, `use`, definitions, derives written as Rust text.
+- [x] 3. `types.rs`, `infer.rs`, `check.rs`: typed bodies (`hir.rs`), method lookup, coercions, exhaustiveness.
+- [x] 4. `lib/std.rs`, `lib/rt.luau`, `emit.rs`: monomorphize and print.
+- [x] 5. `tests/run` differential harness: the five review-focus programs first.
+- [x] 6. `tools/apigen.mjs`, `lib/roblox.rs`: the API as a crate; `tests/roblox`.
+- [x] 7. `project.rs`, `main.rs`: `new`, `build`, `check` (with `cargo check`), `watch`.
+- [x] 8. README, language reference, CI, example game.

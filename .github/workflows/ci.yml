@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  # The Luau that the tests run and check the output with.
+  LUAU_VERSION: "0.751"
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-latest, luau: ubuntu}
+          - {os: windows-latest, luau: windows}
+          - {os: macos-latest, luau: macos}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - name: Get Luau
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release download "$LUAU_VERSION" -R luau-lang/luau -p "luau-${{ matrix.luau }}.zip" -D "$RUNNER_TEMP"
+          mkdir "$RUNNER_TEMP/luau"
+          cd "$RUNNER_TEMP/luau" && unzip -q "../luau-${{ matrix.luau }}.zip"
+          chmod +x luau*
+          if [ "$RUNNER_OS" = Windows ]; then
+            echo "LUAU=$(cygpath -m "$PWD/luau.exe")" >> "$GITHUB_ENV"
+          else
+            echo "LUAU=$PWD/luau" >> "$GITHUB_ENV"
+          fi
+      - name: Format
+        run: cargo fmt --check
+      - name: Lint
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test
+        run: cargo test --no-fail-fast
+      - name: The example's own tests
+        run: |
+          cargo run -q -- check examples/crystal-mine
+          cd examples/crystal-mine && cargo test --lib --offline
+      - name: There are no dependencies
+        run: |
+          deps=$(cargo tree --edges normal --prefix none | tail -n +2)
+          test -z "$deps" || { echo "rattleluau must not depend on anything, but has: $deps"; exit 1; }
+
+  oldest-rust:
+    # The oldest Rust that can build it. The tests use newer parts of Rust.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@1.88
+      - uses: Swatinem/rust-cache@v2
+      - run: cargo test --bins
+      - run: cargo run -q -- check examples/crystal-mine

@@ -1,0 +1,9 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    ignore:
+      # Its refs name Rust toolchains, not versions of the action.
+      - dependency-name: dtolnay/rust-toolchain
