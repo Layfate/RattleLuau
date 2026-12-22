@@ -135,6 +135,8 @@ pub struct FnCx<'e, 'a> {
     block: usize,
     blocks: usize,
     /// How many expressions wait for a later part.
+    /// Inside a pattern, after a condition: nothing may be read ahead of it.
+    unsure: bool,
     pending: usize,
     pinned: HashSet<String>,
     loops: Vec<LoopCx>,
@@ -536,6 +538,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
             block: 0,
             blocks: 0,
             pending: 0,
+            unsure: false,
             pinned: HashSet::new(),
             loops: Vec::new(),
             ret: Ty::unit(),
@@ -678,7 +681,7 @@ impl<'e, 'a> FnCx<'e, 'a> {
 
     /// Makes a value that can be written more than once.
     fn steady(&mut self, v: V, hint: &str) -> V {
-        if v.repeats() { v } else { self.spill(v, hint) }
+        if v.repeats() || self.unsure { v } else { self.spill(v, hint) }
     }
 
     fn capture<T>(&mut self, f: impl FnOnce(&mut Self) -> Result<T>) -> Result<(T, Lines)> {
@@ -2843,6 +2846,15 @@ impl<'e, 'a> FnCx<'e, 'a> {
 
     /// What has to hold for a pattern to match, and where its variables are.
     fn test(&mut self, pat: &Pat, place: &Place, out: &mut Test) -> Result<()> {
+        // Past the first condition, a part may only be read once that has held.
+        let unsure = self.unsure;
+        self.unsure |= !out.conds.is_empty();
+        let result = self.test_part(pat, place, out);
+        self.unsure = unsure;
+        result
+    }
+
+    fn test_part(&mut self, pat: &Pat, place: &Place, out: &mut Test) -> Result<()> {
         let span = pat.span;
         match &pat.kind {
             PatKind::Wild => {}
@@ -3008,9 +3020,11 @@ impl<'e, 'a> FnCx<'e, 'a> {
                 choices.push((conj(&test.conds), b.place.clone(), b.by_ref, b.ty.clone()));
             }
             let mut text = Vec::new();
+            let unsure = std::mem::replace(&mut self.unsure, true);
             for (_, place, _, ty) in &choices {
                 text.push(self.read_place(place, ty)?.s);
             }
+            self.unsure = unsure;
             let (_, first, by_ref, ty) = choices[0].clone();
             if text.windows(2).all(|w| w[0] == w[1]) {
                 out.binds.push(Bound { local, place: first, by_ref, ty });

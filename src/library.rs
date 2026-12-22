@@ -49,6 +49,7 @@ fn fill(body: &str, ty: &str) -> String {
             .replace("__MIN", &lo.to_string())
             .replace("__MAX", &hi.to_string())
             .replace("__BITS", &int.bits().to_string())
+            .replace("__BYTES", &(int.bits() / 8).to_string())
             .replace("__SIGNED", &int.signed().to_string())
             .replace("__U", &format!("u{}", ty.trim_start_matches('i')).replace("usize", "usize"));
     }

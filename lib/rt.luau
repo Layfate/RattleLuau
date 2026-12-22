@@ -25,6 +25,14 @@ function rt.index(list, i)
 	return x
 end
 
+-- Puts the items in another order, given as places from 0.
+function rt.reorder(list, order)
+	local old = table.clone(list)
+	for i, from in order do
+		list[i] = old[from + 1]
+	end
+end
+
 function rt.set(list, i, x)
 	if i >= #list then
 		fail(`index out of bounds: the len is {#list} but the index is {i}`)

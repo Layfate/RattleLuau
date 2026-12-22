@@ -128,6 +128,11 @@ pub mod cell {
         fn __get(&self) -> T { luau!("$self.value") }
     }
     impl<T: Copy> Cell<T> { pub fn get(&self) -> T { self.value } }
+    impl<T: Copy> Cell<T> { pub fn update<F: FnOnce(T) -> T>(&self, f: F) { self.set(f(self.get())); } }
+    impl<T> Cell<T> {
+        pub fn swap(&self, o: &Cell<T>) { let mine = self.replace(o.__get()); o.set(mine); }
+        pub fn get_mut(&mut self) -> &mut T { &mut self.value }
+    }
     impl<T: Default> Cell<T> { pub fn take(&self) -> T { self.replace(T::default()) } }
 
     pub struct RefCell<T> { value: T }
@@ -138,6 +143,9 @@ pub mod cell {
         pub fn borrow(&self) -> &T { &self.value }
         pub fn borrow_mut(&self) -> &mut T { luau!("$field(self, value)") }
         pub fn replace(&self, value: T) -> T { crate::mem::replace(self.borrow_mut(), value) }
+        pub fn replace_with<F: FnOnce(&mut T) -> T>(&self, f: F) -> T { let new = f(self.borrow_mut()); self.replace(new) }
+        pub fn swap(&self, o: &RefCell<T>) { crate::mem::swap(self.borrow_mut(), o.borrow_mut()); }
+        pub fn get_mut(&mut self) -> &mut T { &mut self.value }
         pub fn into_inner(self) -> T { luau!("$self.value") }
     }
     impl<T: Default> RefCell<T> { pub fn take(&self) -> T { self.replace(T::default()) } }
@@ -573,6 +581,8 @@ pub mod ops {
     impl Deref for String { type Target = str; fn deref(&self) -> &str { luau!("$self") } }
     impl<T> Deref for Vec<T> { type Target = [T]; fn deref(&self) -> &[T] { luau!("$self") } }
     impl<T> Deref for Box<T> { type Target = T; fn deref(&self) -> &T { luau!("$self") } }
+    impl<T> DerefMut for Box<T> { fn deref_mut(&mut self) -> &mut T { &mut **self } }
+    impl<T> DerefMut for Vec<T> { fn deref_mut(&mut self) -> &mut [T] { self.as_mut_slice() } }
     impl<T> Deref for crate::rc::Rc<T> { type Target = T; fn deref(&self) -> &T { luau!("$self") } }
     /// What `?` and `try_fold` can take apart.
     pub trait __Try { type Output; fn __branch(self) -> Result<Self::Output, Self>; fn __from(x: Self::Output) -> Self; }
@@ -696,11 +706,15 @@ pub mod option {
         }
         pub fn iter(&self) -> crate::iter::Iter<&T> { luau!("rt.once($self)") }
     }
+    impl<T> Option<T> {
+        pub fn iter_mut(&mut self) -> crate::iter::Iter<&mut T> { self.as_mut().into_iter() }
+    }
     impl<T: Default> Option<T> {
         pub fn unwrap_or_default(self) -> T { match self { Some(x) => x, None => T::default() } }
     }
     impl<T: crate::ops::Deref> Option<T> {
         pub fn as_deref(&self) -> Option<&T::Target> { match self { Some(x) => Some(x.deref()), None => None } }
+        pub fn as_deref_mut(&mut self) -> Option<&mut T::Target> where T: crate::ops::DerefMut { match self { Some(x) => Some(x.deref_mut()), None => None } }
     }
     use crate::ops::Deref;
     impl<T: Clone> Option<&T> {
@@ -788,6 +802,14 @@ pub mod result {
         pub fn unwrap_err(self) -> E {
             match self { Ok(x) => panic!("called `Result::unwrap_err()` on an `Ok` value: {:?}", x), Err(e) => e }
         }
+    }
+    impl<T, E> Result<T, E> {
+        pub fn as_mut(&mut self) -> Result<&mut T, &mut E> { match self { Ok(x) => Ok(x), Err(e) => Err(e) } }
+        pub fn expect_err(self, why: &str) -> E where T: crate::fmt::Debug { match self { Ok(x) => panic!("{why}: {x:?}"), Err(e) => e } }
+        pub fn as_deref(&self) -> Result<&T::Target, &E> where T: crate::ops::Deref { match self { Ok(x) => Ok(x.deref()), Err(e) => Err(e) } }
+    }
+    impl<T, E> Result<Result<T, E>, E> {
+        pub fn flatten(self) -> Result<T, E> { match self { Ok(x) => x, Err(e) => Err(e) } }
     }
     impl<T: Default, E> Result<T, E> {
         pub fn unwrap_or_default(self) -> T { match self { Ok(x) => x, Err(_) => T::default() } }
@@ -1243,6 +1265,24 @@ pub mod vec {
         pub fn shrink_to_fit(&mut self) { luau!("") }
     }
     fn drain_<T>(v: &mut Vec<T>, lo: usize, hi: usize) -> Iter<T> { luau!("rt.vec_drain($v, $lo, $hi)") }
+    impl<T> Vec<T> {
+        pub fn dedup_by<F: FnMut(&mut T, &mut T) -> bool>(&mut self, mut same: F) {
+            let mut kept = 0;
+            for i in 0..self.len() {
+                if i > 0 && same_as_kept(self, i, kept - 1, &mut same) { continue; }
+                self.swap(i, kept);
+                kept += 1;
+            }
+            self.truncate(kept);
+        }
+        pub fn pop_if<F: FnOnce(&mut T) -> bool>(&mut self, f: F) -> Option<T> {
+            let last = self.last_mut()?;
+            if f(last) { self.pop() } else { None }
+        }
+    }
+    fn same_as_kept<T, F: FnMut(&mut T, &mut T) -> bool>(all: &mut Vec<T>, i: usize, k: usize, same: &mut F) -> bool {
+        same(&mut all[i], &mut all[k])
+    }
     impl<T: Clone> Vec<T> {
         pub fn resize(&mut self, n: usize, x: T) {
             self.truncate(n);
@@ -1273,6 +1313,29 @@ pub mod vec {
             old.into_iter()
         }
     }
+    impl<T> [T] {
+        pub fn fill_with<F: FnMut() -> T>(&mut self, mut f: F) { for i in 0..self.len() { self[i] = f(); } }
+        pub fn is_sorted_by_key<K: PartialOrd, F: FnMut(&T) -> K>(&self, mut f: F) -> bool {
+            let keys: Vec<K> = self.iter().map(|x| f(x)).collect();
+            keys.is_sorted()
+        }
+        pub fn sort_by_cached_key<K: Ord, F: FnMut(&T) -> K>(&mut self, mut f: F) {
+            let keys: Vec<K> = self.iter().map(|x| f(x)).collect();
+            let mut order: Vec<usize> = (0..self.len()).collect();
+            order.sort_by(|a, b| keys[*a].cmp(&keys[*b]));
+            reorder_(self, &order);
+        }
+        pub fn chunk_by<F: FnMut(&T, &T) -> bool>(&self, mut f: F) -> Iter<&[T]> {
+            let mut out: Vec<&[T]> = Vec::new();
+            let mut from = 0;
+            for i in 1..self.len() + 1 {
+                if i == self.len() { if from < i { out.push(&self[from..i]); } } else if !f(&self[i - 1], &self[i]) { out.push(&self[from..i]); from = i; }
+            }
+            out.into_iter()
+        }
+        pub fn split_at_checked(&self, i: usize) -> Option<(&[T], &[T])> { if i <= self.len() { Some(self.split_at(i)) } else { None } }
+    }
+    fn reorder_<T>(all: &mut [T], order: &[usize]) { luau!("rt.reorder($all, $order)") }
     impl<T: Clone> [T] {
         pub fn copy_from_slice(&mut self, o: &[T]) {
             assert!(self.len() == o.len(), "copy_from_slice: source slice length ({}) does not match destination slice length ({})", o.len(), self.len());
@@ -1542,6 +1605,7 @@ pub mod str {
         pub fn split_inclusive<P: Pattern>(&self, p: P) -> Iter<&str> { split_inclusive_(self, p.__pat()) }
         pub fn match_indices<P: Pattern>(&self, p: P) -> Iter<(usize, &str)> { matches_(self, p.__pat()) }
         pub fn matches<P: Pattern>(&self, p: P) -> Iter<&str> { matches_(self, p.__pat()).map(|(_, s)| s) }
+        pub fn split_at_checked(&self, i: usize) -> Option<(&str, &str)> { if self.is_char_boundary(i) { Some(self.split_at(i)) } else { None } }
         pub fn rsplitn<P: Pattern>(&self, n: usize, p: P) -> Iter<&str> { luau_rsplitn(self, n, p.__pat()) }
         pub fn split_ascii_whitespace(&self) -> Iter<&str> { self.split(|c: char| c.is_ascii_whitespace()).filter(|w| !w.is_empty()) }
         pub fn split_whitespace(&self) -> Iter<&str> { luau!("rt.words($self)") }
@@ -1609,6 +1673,11 @@ pub mod str {
         pub fn is_ascii_uppercase(&self) -> bool { luau!("string.find($self, \"^%u$$\") ~= nil") }
         pub fn is_ascii_lowercase(&self) -> bool { luau!("string.find($self, \"^%l$$\") ~= nil") }
         pub fn is_ascii_punctuation(&self) -> bool { luau!("string.find($self, \"^%p$$\") ~= nil") }
+        pub fn is_ascii_graphic(&self) -> bool { luau!("string.find($self, \"^[!-~]$$\") ~= nil") }
+        pub fn is_ascii_control(&self) -> bool { let n = *self as u32; n < 32 || n == 127 }
+        pub fn eq_ignore_ascii_case(&self, o: &char) -> bool { self.to_ascii_lowercase() == o.to_ascii_lowercase() }
+        pub fn make_ascii_uppercase(&mut self) { *self = self.to_ascii_uppercase(); }
+        pub fn make_ascii_lowercase(&mut self) { *self = self.to_ascii_lowercase(); }
         pub fn is_ascii_whitespace(&self) -> bool { luau!("string.find($self, \"^[ \\t\\n\\r\\f]$$\") ~= nil") }
         pub fn to_ascii_uppercase(&self) -> char { luau!("string.upper($self)") }
         pub fn to_ascii_lowercase(&self) -> char { luau!("string.lower($self)") }
@@ -1692,6 +1761,9 @@ pub mod num {
             }
         }
         pub fn checked_rem(self, o: __T) -> Option<__T> { if o == 0 { None } else { Some(self % o) } }
+        pub fn checked_rem_euclid(self, o: __T) -> Option<__T> { if o == 0 { None } else { Some(self.rem_euclid(o)) } }
+        pub fn checked_ilog2(self) -> Option<u32> { if self > 0 { Some(self.ilog2()) } else { None } }
+        pub fn checked_ilog10(self) -> Option<u32> { if self > 0 { Some(self.ilog10()) } else { None } }
         pub fn pow(self, n: u32) -> __T {
             let mut out: __T = 1;
             for _ in 0..n { out *= self; }
@@ -1730,6 +1802,28 @@ pub mod num {
         pub fn overflowing_add(self, o: __T) -> (__T, bool) { (self.wrapping_add(o), self.checked_add(o).is_none()) }
         pub fn overflowing_sub(self, o: __T) -> (__T, bool) { (self.wrapping_sub(o), self.checked_sub(o).is_none()) }
         pub fn overflowing_mul(self, o: __T) -> (__T, bool) { (self.wrapping_mul(o), self.checked_mul(o).is_none()) }
+        pub fn count_zeros(self) -> u32 { __BITS - self.count_ones() }
+        pub fn leading_ones(self) -> u32 { (!self).leading_zeros() }
+        pub fn trailing_ones(self) -> u32 { (!self).trailing_zeros() }
+        pub fn wrapping_shl(self, n: u32) -> __T { self << (n % __BITS) }
+        pub fn wrapping_shr(self, n: u32) -> __T { self >> (n % __BITS) }
+        pub fn checked_shl(self, n: u32) -> Option<__T> { if n < __BITS { Some(self << n) } else { None } }
+        pub fn checked_shr(self, n: u32) -> Option<__T> { if n < __BITS { Some(self >> n) } else { None } }
+        pub fn reverse_bits(self) -> __T {
+            let mut out: __T = 0;
+            for i in 0..__BITS { if self >> i & 1 != 0 { out |= 1 << (__BITS - 1 - i); } }
+            out
+        }
+        pub fn wrapping_pow(self, n: u32) -> __T { let mut out: __T = 1; for _ in 0..n { out = out.wrapping_mul(self); } out }
+        pub fn to_be_bytes(self) -> [u8; __BYTES] { let mut out = self.to_le_bytes(); out.reverse(); out }
+        pub fn to_le_bytes(self) -> [u8; __BYTES] { crate::array::from_fn(|i| (self >> (8 * i as u32)) as u8) }
+        pub fn swap_bytes(self) -> __T { __T::from_le_bytes(self.to_be_bytes()) }
+        pub fn from_be_bytes(mut all: [u8; __BYTES]) -> __T { all.reverse(); __T::from_le_bytes(all) }
+        pub fn from_le_bytes(all: [u8; __BYTES]) -> __T {
+            let mut out: __T = 0;
+            for i in 0..__BYTES { out |= (all[i] as __T).wrapping_shl(8 * i as u32); }
+            out
+        }
         pub fn count_ones(self) -> u32 { luau!("rt.count_ones($self, __BITS)") }
         pub fn leading_zeros(self) -> u32 { luau!("rt.leading_zeros($self, __BITS)") }
         pub fn trailing_zeros(self) -> u32 { luau!("rt.trailing_zeros($self, __BITS)") }
@@ -1794,6 +1888,11 @@ pub mod num {
         pub fn checked_div(self, o: __T) -> Option<__T> { if o == 0 || (o == -1 && self == __T::MIN) { None } else { Some(self / o) } }
         pub fn checked_neg(self) -> Option<__T> { if self == __T::MIN { None } else { Some(-self) } }
         pub fn checked_abs(self) -> Option<__T> { if self == __T::MIN { None } else { Some(self.abs()) } }
+        pub fn saturating_neg(self) -> __T { if self == __T::MIN { __T::MAX } else { -self } }
+        pub fn saturating_abs(self) -> __T { if self == __T::MIN { __T::MAX } else { self.abs() } }
+        pub fn wrapping_div(self, o: __T) -> __T { if o == -1 { self.wrapping_neg() } else { self / o } }
+        pub fn wrapping_rem(self, o: __T) -> __T { if o == -1 { 0 } else { self % o } }
+        pub fn checked_div_euclid(self, o: __T) -> Option<__T> { if o == 0 || o == -1 && self == __T::MIN { None } else { Some(self.div_euclid(o)) } }
         pub fn wrapping_neg(self) -> __T { if self == __T::MIN { self } else { -self } }
         pub fn wrapping_abs(self) -> __T { if self == __T::MIN { self } else { self.abs() } }
     }
@@ -1817,6 +1916,9 @@ pub mod num {
         pub fn abs_diff(self, o: __T) -> __T { luau!("math.abs($self - $o)") }
         pub fn rem_euclid(self, o: __T) -> __T { self % o }
         pub fn div_euclid(self, o: __T) -> __T { self / o }
+        pub fn is_multiple_of(self, o: __T) -> bool { if o == 0 { self == 0 } else { self % o == 0 } }
+        pub fn midpoint(self, o: __T) -> __T { luau!("($self + $o) // 2") }
+        pub fn checked_next_multiple_of(self, o: __T) -> Option<__T> { if o == 0 { None } else { let r = self % o; if r == 0 { Some(self) } else { self.checked_add(o - r) } } }
         pub fn div_ceil(self, o: __T) -> __T { let q = self / o; if self % o == 0 { q } else { q + 1 } }
         pub fn is_power_of_two(self) -> bool { luau!("(math.frexp($self)) == 0.5") }
         pub fn next_power_of_two(self) -> __T { let mut p: __T = 1; while p < self { p += p; } p }
@@ -1867,6 +1969,19 @@ pub mod num {
         pub fn powi(self, n: i32) -> __T { luau!("$round($self ^ $n)") }
         pub fn powf(self, n: __T) -> __T { luau!("$round($self ^ $n)") }
         pub fn sinh(self) -> __T { luau!("$round(math.sinh($self))") }
+        pub fn exp2(self) -> __T { luau!("$round(2 ^ $self)") }
+        pub fn exp_m1(self) -> __T {
+            let e = self.exp();
+            if e == 1.0 { self } else if e - 1.0 == -1.0 || e == __T::INFINITY { e - 1.0 } else { (e - 1.0) * self / e.ln() }
+        }
+        pub fn ln_1p(self) -> __T { let x = 1.0 + self; if x == 1.0 || x == __T::INFINITY { self } else { x.ln() * self / (x - 1.0) } }
+        pub fn asinh(self) -> __T {
+            let x = self.abs();
+            (x + x / ((1.0 as __T).hypot(1.0 / x) + 1.0 / x)).ln_1p().copysign(self)
+        }
+        pub fn acosh(self) -> __T { if self < 1.0 { __T::NAN } else { (self + (self - 1.0).sqrt() * (self + 1.0).sqrt()).ln() } }
+        pub fn atanh(self) -> __T { 0.5 * (2.0 * self / (1.0 - self)).ln_1p() }
+        pub fn is_normal(self) -> bool { self.is_finite() && self.abs() >= __T::MIN_POSITIVE }
         pub fn cosh(self) -> __T { luau!("$round(math.cosh($self))") }
         pub fn tanh(self) -> __T { luau!("$round(math.tanh($self))") }
         pub fn cbrt(self) -> __T { luau!("$round(rt.cbrt($self))") }
@@ -1905,6 +2020,7 @@ pub mod num {
     }
     impl f32 {
         pub const MAX: f32 = 3.40282347e+38;
+        pub const MIN_POSITIVE: f32 = 1.17549435e-38;
         pub const MIN: f32 = -3.40282347e+38;
         pub const EPSILON: f32 = 1.19209290e-07;
     }
@@ -2176,6 +2292,10 @@ pub mod collections {
         }
         impl<K: Eq + Hash, V: Default> Entry<K, V> { pub fn or_default(self) -> &mut V { self.or_insert_with(|| V::default()) } }
 
+        impl<K, V> HashMap<K, V> {
+            pub fn reserve(&mut self, n: usize) {}
+            pub fn shrink_to_fit(&mut self) {}
+        }
         impl<K, V> Default for HashMap<K, V> { fn default() -> Self { HashMap::new() } }
         impl<K: Clone + Eq + Hash, V: Clone> Clone for HashMap<K, V> {
             fn clone(&self) -> Self {
@@ -2359,6 +2479,21 @@ pub mod collections {
             }
         }
         impl<K: Ord, V: Default> Entry<K, V> { pub fn or_default(self) -> &mut V { self.or_insert_with(|| V::default()) } }
+        impl<K: Ord, V> BTreeMap<K, V> {
+            pub fn range_mut<R: __KeyRange<K>>(&mut self, r: R) -> Iter<(&K, &mut V)> {
+                let (lo, hi) = r.__span(&self.keys);
+                self.iter_mut().skip(lo).take(hi - lo)
+            }
+            pub fn append(&mut self, o: &mut BTreeMap<K, V>) { for (k, v) in crate::mem::take(o) { self.insert(k, v); } }
+            pub fn split_off<Q: Ord>(&mut self, k: &Q) -> BTreeMap<K, V> where K: Borrow<Q> {
+                let i = match find_(&self.keys, k) { Ok(i) => i, Err(i) => i };
+                BTreeMap { keys: self.keys.split_off(i), vals: self.vals.split_off(i) }
+            }
+            pub fn get_key_value<Q: Ord>(&self, k: &Q) -> Option<(&K, &V)> where K: Borrow<Q> { match find_(&self.keys, k) { Ok(i) => Some((&self.keys[i], &self.vals[i])), Err(_) => None } }
+            pub fn remove_entry<Q: Ord>(&mut self, k: &Q) -> Option<(K, V)> where K: Borrow<Q> {
+                match find_(&self.keys, k) { Ok(i) => Some((self.keys.remove(i), self.vals.remove(i))), Err(_) => None }
+            }
+        }
         impl<K, V> Default for BTreeMap<K, V> { fn default() -> Self { BTreeMap::new() } }
         impl<K: Debug, V: Debug> Debug for BTreeMap<K, V> { fn fmt(&self, f: &mut Formatter) -> crate::fmt::Result { f.debug_map().entries(self.iter()).finish() } }
         impl<K: Ord + Borrow<Q>, Q: Ord, V> crate::ops::Index<&Q> for BTreeMap<K, V> { type Output = V; fn index(&self, k: &Q) -> &V { self.get(k).expect("no entry found for key") } }
@@ -2412,6 +2547,13 @@ pub mod collections {
         impl<T: Ord + Clone> crate::ops::BitAnd<&BTreeSet<T>> for &BTreeSet<T> { type Output = BTreeSet<T>; fn bitand(self, o: &BTreeSet<T>) -> BTreeSet<T> { self.intersection(o).cloned().collect() } }
         impl<T: Ord + Clone> crate::ops::Sub<&BTreeSet<T>> for &BTreeSet<T> { type Output = BTreeSet<T>; fn sub(self, o: &BTreeSet<T>) -> BTreeSet<T> { self.difference(o).cloned().collect() } }
         impl<T: Ord + Clone> crate::ops::BitXor<&BTreeSet<T>> for &BTreeSet<T> { type Output = BTreeSet<T>; fn bitxor(self, o: &BTreeSet<T>) -> BTreeSet<T> { self.symmetric_difference(o).cloned().collect() } }
+        impl<T: Ord> BTreeSet<T> {
+            pub fn append(&mut self, o: &mut BTreeSet<T>) { for x in crate::mem::take(o) { self.insert(x); } }
+            pub fn split_off<Q: Ord>(&mut self, x: &Q) -> BTreeSet<T> where T: Borrow<Q> {
+                let i = match find_(&self.keys, x) { Ok(i) => i, Err(i) => i };
+                BTreeSet { keys: self.keys.split_off(i) }
+            }
+        }
         impl<T> Default for BTreeSet<T> { fn default() -> Self { BTreeSet::new() } }
         impl<T: Debug> Debug for BTreeSet<T> { fn fmt(&self, f: &mut Formatter) -> crate::fmt::Result { f.debug_set().entries(self.iter()).finish() } }
         impl<T> IntoIterator for BTreeSet<T> { type Item = T; type IntoIter = Iter<T>; fn into_iter(self) -> Iter<T> { self.keys.into_iter() } }
@@ -2565,6 +2707,17 @@ pub mod collections {
         }
         impl<T> From<VecDeque<T>> for Vec<T> { fn from(q: VecDeque<T>) -> Vec<T> { q.list } }
         impl<T: PartialEq> VecDeque<T> { pub fn contains(&self, x: &T) -> bool { self.list.contains(x) } }
+        impl<T> VecDeque<T> {
+            pub fn split_off(&mut self, i: usize) -> VecDeque<T> { VecDeque { list: self.list.split_off(i) } }
+            pub fn range<R: crate::ops::__Bounds>(&self, r: R) -> Iter<&T> { self.list[r.__lo()..r.__hi(self.len())].iter() }
+            pub fn swap_remove_back(&mut self, i: usize) -> Option<T> { if i < self.len() { Some(self.list.swap_remove(i)) } else { None } }
+            pub fn swap_remove_front(&mut self, i: usize) -> Option<T> { if i < self.len() { self.list.swap(0, i); self.pop_front() } else { None } }
+            pub fn partition_point<F: FnMut(&T) -> bool>(&self, f: F) -> usize { self.list.partition_point(f) }
+            pub fn retain_mut<F: FnMut(&mut T) -> bool>(&mut self, f: F) { self.list.retain_mut(f); }
+            pub fn resize_with<F: FnMut() -> T>(&mut self, n: usize, f: F) { self.list.resize_with(n, f); }
+        }
+        impl<T: Clone> VecDeque<T> { pub fn resize(&mut self, n: usize, x: T) { self.list.resize(n, x); } }
+        impl<T: Ord> VecDeque<T> { pub fn binary_search(&self, x: &T) -> Result<usize, usize> { self.list.binary_search(x) } }
         impl<T> Default for VecDeque<T> { fn default() -> Self { VecDeque::new() } }
         impl<T: Debug> Debug for VecDeque<T> { fn fmt(&self, f: &mut Formatter) -> crate::fmt::Result { self.list.fmt(f) } }
         impl<T> crate::ops::Index<usize> for VecDeque<T> { type Output = T; fn index(&self, i: usize) -> &T { self.list.get(i).expect("Out of bounds access") } }
