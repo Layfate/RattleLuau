@@ -3,7 +3,7 @@
 use crate::ast::{self, BinOp, ExprKind, Name, TyAst, UnOp};
 use crate::hir::*;
 use crate::parser::simple_path;
-use crate::program::{AdtKind, Binding, Ctor, Holes, Program, Scope, closest};
+use crate::program::{AdtKind, Binding, Ctor, Holes, Parent, Program, Scope, closest};
 use crate::solve::{Solver, Tri};
 use crate::span::{Diag, Result, Span, bail};
 use crate::types::*;
@@ -1358,15 +1358,18 @@ impl<'a> Checker<'a> {
     }
 
     fn quick_fit(&self, imp: usize, this: &Ty) -> bool {
-        let head = |t: &Ty| match t {
-            Ty::Ref(_, to) => self.s.shallow(to),
-            t => t.clone(),
-        };
-        match (&self.prog.impls[imp].self_ty, head(this)) {
-            (Ty::Adt(a, _), Ty::Adt(b, _)) => *a == b,
-            (Ty::Adt(..), Ty::Infer(_)) => false,
-            (Ty::Adt(..), _) => false,
-            _ => true,
+        let Ty::Adt(of, _) = &self.prog.impls[imp].self_ty else { return true };
+        let mut at = self.s.shallow(this);
+        loop {
+            // `self` may be a `&Self`, an `Rc<Self>` or a `&Rc<Self>`.
+            at = match &at {
+                Ty::Ref(_, to) => self.s.shallow(to),
+                Ty::Adt(id, _) if id == of => return true,
+                Ty::Adt(_, args) if self.prog.is_adt(&at, "Rc") || self.prog.is_adt(&at, "Box") => {
+                    self.s.shallow(&args[0])
+                }
+                _ => return false,
+            };
         }
     }
 
@@ -2470,6 +2473,104 @@ impl Merge {
     fn ty(self) -> Ty {
         self.is.unwrap_or(Ty::Never)
     }
+}
+
+/// Whether what a trait asks of its types holds for an impl.
+pub fn check_impl(prog: &Program, id: usize) -> Result<()> {
+    let imp = &prog.impls[id];
+    let Some(of) = &imp.of else { return Ok(()) };
+    let tr = &prog.traits[of.id];
+    let mut args = vec![imp.self_ty.clone()];
+    args.extend(of.args.iter().cloned());
+    let subst = Subst::new(&tr.params, &args);
+    let mut s = Solver::new(prog, &imp.preds);
+    let assoc = tr.assoc.iter().flat_map(|(_, bounds, _)| bounds);
+    for pred in tr.supers.iter().chain(assoc) {
+        let pred = subst.pred(pred);
+        if s.holds(&pred) != Tri::No {
+            continue;
+        }
+        let shown = |t: &Ty| prog.show(t);
+        return Err(match &pred {
+            Pred::Trait(ty, of) => {
+                let need = prog.show_trait(of);
+                let ty = shown(&s.norm(ty));
+                Diag::new(imp.span, format!("`{}` needs `{ty}` to implement `{need}`", tr.name))
+                    .help(format!("add `impl {need} for {ty}`, or derive it"))
+            }
+            Pred::Proj(ty, _, name, is) => {
+                Diag::new(imp.span, format!("`{}` needs `{name}` of `{}` to be `{}`", tr.name, shown(ty), shown(is)))
+            }
+            Pred::Fn(ty, ..) => {
+                Diag::new(imp.span, format!("`{}` needs `{}` to be another kind of function", tr.name, shown(ty)))
+            }
+        });
+    }
+    for (name, id) in &tr.consts {
+        if prog.consts[*id].value.is_none() && !imp.consts.iter().any(|(n, _)| n == name) {
+            return Err(Diag::new(imp.span, format!("this impl of `{}` lacks `const {name}`", tr.name)));
+        }
+    }
+    Ok(())
+}
+
+/// Whether a function in an impl has the signature that its trait asks for.
+pub fn check_against_trait(prog: &Program, id: usize) -> Result<()> {
+    let Parent::Impl(imp) = prog.fns[id].parent else { return Ok(()) };
+    let imp = &prog.impls[imp];
+    let Some(of) = &imp.of else { return Ok(()) };
+    let tr = &prog.traits[of.id];
+    let decl = &prog.fns[id].decl;
+    let Some((name, wanted)) = tr.fns.iter().find(|(n, _)| *n == decl.name) else { return Ok(()) };
+    let wanted_decl = &prog.fns[*wanted].decl;
+    let (has, wants) = (prog.sig(id)?, prog.sig(*wanted)?);
+    let differs =
+        |what: String| Err(Diag::new(decl.span, format!("`{name}` differs from the trait `{}`: {what}", tr.name)));
+    if decl.has_self != wanted_decl.has_self {
+        return differs(format!("there it has {} `self`", if wanted_decl.has_self { "a" } else { "no" }));
+    }
+    if has.inputs.len() != wants.inputs.len() {
+        let count = |n: usize| n - decl.has_self as usize;
+        return differs(format!(
+            "there it has {} parameters, not {}",
+            count(wants.inputs.len()),
+            count(has.inputs.len())
+        ));
+    }
+    let (own, wanted_own) = (&has.params[has.parent_count..], &wants.params[wants.parent_count..]);
+    if own.len() != wanted_own.len() {
+        return differs(format!("there it has {} generic parameters, not {}", wanted_own.len(), own.len()));
+    }
+    let mut args = vec![imp.self_ty.clone()];
+    args.extend(of.args.iter().cloned());
+    args.extend(own.iter().map(ParamDef::ty));
+    let subst = Subst::new(&wants.params, &args);
+    let mut known = imp.preds.clone();
+    // That the type has the trait is what this impl says; its own types come from here.
+    let itself = |p: &Pred| matches!(p, Pred::Trait(ty, tr) if tr == of && *ty == imp.self_ty);
+    known.extend(wants.preds.iter().map(|p| subst.pred(p)).filter(|p| !itself(p)));
+    let mut s = Solver::new(prog, &known);
+    let outputs = [(&has.output, &wants.output)];
+    for (i, (a, b)) in has.inputs.iter().zip(&wants.inputs).chain(outputs).enumerate() {
+        if b.any(&mut |t| matches!(t, Ty::Opaque(..))) {
+            continue;
+        }
+        let (a, b) = (s.norm(a), s.norm(&subst.ty(b)));
+        if !s.unify(&a, &b) {
+            let what = if i == has.inputs.len() { "returns" } else { "takes" };
+            return differs(format!(
+                "there it {what} `{}`, not `{}`",
+                prog.show(&s.resolve(&b)),
+                prog.show(&s.resolve(&a))
+            ));
+        }
+    }
+    for pred in &has.preds {
+        if s.holds(pred) == Tri::No {
+            return differs("this one has a bound that the trait's doesn't have".into());
+        }
+    }
+    Ok(())
 }
 
 fn fit_self(s: &mut Solver, imp: usize, this: &Ty) -> Option<Vec<Ty>> {

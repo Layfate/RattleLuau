@@ -397,6 +397,11 @@ Random = {
 -- Time, which only passes when everything waits
 
 local now, queue, order = 0, {}, 0
+local os = setmetatable({
+	clock = function()
+		return now
+	end,
+}, { __index = os })
 local function later(seconds, thread, ...)
 	order += 1
 	table.insert(queue, { at = now + seconds, order = order, thread = thread, args = table.pack(...) })

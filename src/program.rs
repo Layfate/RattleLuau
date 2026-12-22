@@ -100,6 +100,8 @@ pub struct TraitDef {
 }
 
 pub struct ImplDef {
+    pub module: usize,
+    pub span: Span,
     pub params: Vec<ParamDef>,
     pub preds: Vec<Pred>,
     pub of: Option<TraitRef>,
@@ -1241,8 +1243,17 @@ impl Program {
         if let Some(tr) = &of {
             scope.self_trait = Some(tr.clone());
         }
-        let mut def =
-            ImplDef { params, preds, of: of.clone(), self_ty, assoc: Vec::new(), fns: Vec::new(), consts: Vec::new() };
+        let mut def = ImplDef {
+            module,
+            span,
+            params,
+            preds,
+            of: of.clone(),
+            self_ty,
+            assoc: Vec::new(),
+            fns: Vec::new(),
+            consts: Vec::new(),
+        };
         for item in &decl.items {
             if let AssocItem::Type(name, _, Some(ty), at) = item {
                 let ty = self.lower_ty(&scope, ty, &mut NoHoles)?;

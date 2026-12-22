@@ -60,6 +60,54 @@ fn games() {
     assert!(failed.is_empty(), "{}", failed.join("\n"));
 }
 
+/// Plays the game that `rattleluau new` makes, the server and a client together.
+#[test]
+fn the_starter_game() {
+    let folder = PathBuf::from(env!("CARGO_TARGET_TMPDIR")).join("starter");
+    let _ = std::fs::remove_dir_all(&folder);
+    for args in [vec!["new"], vec!["build", "--fast"]] {
+        let out = Command::new(env!("CARGO_BIN_EXE_rattleluau")).args(args).arg(&folder).output().unwrap();
+        assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    }
+    let read = |f: &str| std::fs::read_to_string(folder.join(f)).unwrap();
+    let steps = format!(
+        r#"
+        local ann = join("Ann", 1)
+        state[game:GetService("Players")].props.LocalPlayer = ann
+        task.spawn(function() {} end)
+        step(1)
+        local gui = instance("PlayerGui")
+        gui.Name = "PlayerGui"
+        gui.Parent = ann
+        step(1)
+        ann.Character = instance("Model")
+        local foot = instance("Part")
+        foot.Parent = ann.Character
+        local label = gui.Coins:FindFirstChildOfClass("TextLabel")
+        print(label.Text)
+        for _, coin in workspace:GetChildren() do
+            fire(coin, "Touched", foot)
+            print(label.Text)
+        end
+        print(#workspace:GetChildren())"#,
+        read("out/client/main.client.luau")
+    );
+    let got = play("starter", &read("out/server/main.server.luau"), &steps);
+    let mut want = "10 coins are waiting\nFind the coins!\n".to_string();
+    for n in 1..=10 {
+        want += &format!("to Ann:\t{{_0={n} tag=Coins}}\n");
+        if n == 10 {
+            want += "to all:\t{seconds=2 tag=AllFound}\n";
+        }
+        want += &match n {
+            1 => "1 coin\n".to_string(),
+            10 => "All found in 2.0 s\n".to_string(),
+            n => format!("{n} coins\n"),
+        };
+    }
+    assert_eq!(got, want + "0\n");
+}
+
 /// A value of a type that the generated library takes.
 fn sample(ty: &str, enums: &HashMap<String, String>) -> Option<String> {
     if let Some(of) = ty.strip_prefix("Option<").and_then(|t| t.strip_suffix('>')) {

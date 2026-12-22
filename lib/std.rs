@@ -166,6 +166,45 @@ pub mod borrow {
     pub trait ToOwned { type Owned; fn to_owned(&self) -> Self::Owned; }
     impl ToOwned for str { type Owned = String; fn to_owned(&self) -> String { luau!("$self") } }
     impl<T: Clone> ToOwned for [T] { type Owned = Vec<T>; fn to_owned(&self) -> Vec<T> { self.to_vec() } }
+    impl<T: Clone> ToOwned for T { type Owned = T; fn to_owned(&self) -> T { self.clone() } }
+
+    pub enum Cow<B: ToOwned> { Borrowed(&B), Owned(B::Owned) }
+    impl<B: ToOwned> crate::ops::Deref for Cow<B> {
+        type Target = B;
+        fn deref(&self) -> &B { match self { Cow::Borrowed(b) => *b, Cow::Owned(o) => as_borrowed(o) } }
+    }
+    // A `String` and a `str` are the same in Luau, as are a `Vec` and a slice.
+    fn as_borrowed<A, B>(owned: &A) -> &B { luau!("$owned") }
+    impl<B: ToOwned> Cow<B> {
+        pub fn into_owned(self) -> B::Owned { match self { Cow::Borrowed(b) => b.to_owned(), Cow::Owned(o) => o } }
+        pub fn to_mut(&mut self) -> &mut B::Owned {
+            if let Cow::Borrowed(b) = self { *self = Cow::Owned(b.to_owned()); }
+            match self { Cow::Owned(o) => o, Cow::Borrowed(_) => unreachable!() }
+        }
+    }
+    impl<B: ToOwned> AsRef<B> for Cow<B> { fn as_ref(&self) -> &B { &**self } }
+    impl<B: ToOwned> Clone for Cow<B> {
+        fn clone(&self) -> Self { match self { Cow::Borrowed(b) => Cow::Borrowed(*b), Cow::Owned(_) => Cow::Owned((**self).to_owned()) } }
+    }
+    impl<B: ToOwned + PartialEq> PartialEq for Cow<B> { fn eq(&self, o: &Self) -> bool { **self == **o } }
+    impl<B: ToOwned + Eq> Eq for Cow<B> {}
+    impl PartialEq<str> for Cow<str> { fn eq(&self, o: &str) -> bool { **self == *o } }
+    impl PartialEq<&str> for Cow<str> { fn eq(&self, o: &&str) -> bool { **self == **o } }
+    impl<B: ToOwned + crate::hash::Hash> crate::hash::Hash for Cow<B> { fn __key(&self) -> crate::hash::__Key { (**self).__key() } }
+    impl<B: ToOwned + crate::fmt::Debug> crate::fmt::Debug for Cow<B> { fn fmt(&self, f: &mut crate::fmt::Formatter) -> crate::fmt::Result { (**self).fmt(f) } }
+    impl<B: ToOwned + crate::fmt::Display> crate::fmt::Display for Cow<B> { fn fmt(&self, f: &mut crate::fmt::Formatter) -> crate::fmt::Result { (**self).fmt(f) } }
+    impl From<&str> for Cow<str> { fn from(s: &str) -> Self { Cow::Borrowed(s) } }
+    impl From<String> for Cow<str> { fn from(s: String) -> Self { Cow::Owned(s) } }
+    impl From<Cow<str>> for String { fn from(s: Cow<str>) -> String { s.into_owned() } }
+}
+
+pub mod array {
+    pub fn from_fn<T, const N: usize, F: FnMut(usize) -> T>(mut f: F) -> [T; N] {
+        let mut all = Vec::new();
+        for i in 0..N { all.push(f(i)); }
+        list_as_array(all)
+    }
+    fn list_as_array<T, const N: usize>(all: Vec<T>) -> [T; N] { luau!("$all") }
 }
 
 pub mod default {
@@ -1057,10 +1096,10 @@ pub mod iter {
         fn __back(r: &mut Range<__T>) -> Option<__T> { if r.start < r.end { r.end -= 1; Some(r.end) } else { None } }
         fn __back_in(r: &mut RangeInclusive<__T>) -> Option<__T> { luau!("rt.back_inclusive($r)") }
     }
-    impl Sum<__T> for __T { fn sum(i: Iter<__T>) -> __T { let mut t = 0; for x in i { t += x; } t } }
-    impl Sum<&__T> for __T { fn sum(i: Iter<&__T>) -> __T { let mut t = 0; for x in i { t += *x; } t } }
-    impl Product<__T> for __T { fn product(i: Iter<__T>) -> __T { let mut t = 1; for x in i { t *= x; } t } }
-    impl Product<&__T> for __T { fn product(i: Iter<&__T>) -> __T { let mut t = 1; for x in i { t *= *x; } t } }
+    impl Sum<__T> for __T { fn sum<I: Iterator<Item = __T>>(i: I) -> __T { let mut t = 0; for x in i { t += x; } t } }
+    impl Sum<&__T> for __T { fn sum<I: Iterator<Item = &__T>>(i: I) -> __T { let mut t = 0; for x in i { t += *x; } t } }
+    impl Product<__T> for __T { fn product<I: Iterator<Item = __T>>(i: I) -> __T { let mut t = 1; for x in i { t *= x; } t } }
+    impl Product<&__T> for __T { fn product<I: Iterator<Item = &__T>>(i: I) -> __T { let mut t = 1; for x in i { t *= *x; } t } }
     //@end
     impl __Step for char {
         fn __bump(x: &mut char) -> char { let old = *x; *x = char::from_u32(old as u32 + 1).unwrap(); old }
@@ -1100,17 +1139,17 @@ pub mod iter {
         type Item = T;
         fn next(&mut self) -> Option<T> { Some(T::__bump(&mut self.start)) }
     }
-    pub trait Sum<A = Self> { fn sum(i: Iter<A>) -> Self; }
-    pub trait Product<A = Self> { fn product(i: Iter<A>) -> Self; }
-    impl<T, U: Sum<T>> Sum<Option<T>> for Option<U> { fn sum(i: Iter<Option<T>>) -> Option<U> { let all: Option<Vec<T>> = i.collect(); Some(U::sum(all?.into_iter())) } }
-    impl<T, E, U: Sum<T>> Sum<Result<T, E>> for Result<U, E> { fn sum(i: Iter<Result<T, E>>) -> Result<U, E> { let all: Result<Vec<T>, E> = i.collect(); Ok(U::sum(all?.into_iter())) } }
-    impl<T, U: Product<T>> Product<Option<T>> for Option<U> { fn product(i: Iter<Option<T>>) -> Option<U> { let all: Option<Vec<T>> = i.collect(); Some(U::product(all?.into_iter())) } }
-    impl<T, E, U: Product<T>> Product<Result<T, E>> for Result<U, E> { fn product(i: Iter<Result<T, E>>) -> Result<U, E> { let all: Result<Vec<T>, E> = i.collect(); Ok(U::product(all?.into_iter())) } }
+    pub trait Sum<A = Self> { fn sum<I: Iterator<Item = A>>(i: I) -> Self; }
+    pub trait Product<A = Self> { fn product<I: Iterator<Item = A>>(i: I) -> Self; }
+    impl<T, U: Sum<T>> Sum<Option<T>> for Option<U> { fn sum<I: Iterator<Item = Option<T>>>(i: I) -> Option<U> { let all: Option<Vec<T>> = i.collect(); Some(U::sum(all?.into_iter())) } }
+    impl<T, E, U: Sum<T>> Sum<Result<T, E>> for Result<U, E> { fn sum<I: Iterator<Item = Result<T, E>>>(i: I) -> Result<U, E> { let all: Result<Vec<T>, E> = i.collect(); Ok(U::sum(all?.into_iter())) } }
+    impl<T, U: Product<T>> Product<Option<T>> for Option<U> { fn product<I: Iterator<Item = Option<T>>>(i: I) -> Option<U> { let all: Option<Vec<T>> = i.collect(); Some(U::product(all?.into_iter())) } }
+    impl<T, E, U: Product<T>> Product<Result<T, E>> for Result<U, E> { fn product<I: Iterator<Item = Result<T, E>>>(i: I) -> Result<U, E> { let all: Result<Vec<T>, E> = i.collect(); Ok(U::product(all?.into_iter())) } }
     //@each T: f32 f64
-    impl Sum<__T> for __T { fn sum(i: Iter<__T>) -> __T { let mut t = -0.0; for x in i { t += x; } t } }
-    impl Sum<&__T> for __T { fn sum(i: Iter<&__T>) -> __T { let mut t = -0.0; for x in i { t += *x; } t } }
-    impl Product<__T> for __T { fn product(i: Iter<__T>) -> __T { let mut t = 1.0; for x in i { t *= x; } t } }
-    impl Product<&__T> for __T { fn product(i: Iter<&__T>) -> __T { let mut t = 1.0; for x in i { t *= *x; } t } }
+    impl Sum<__T> for __T { fn sum<I: Iterator<Item = __T>>(i: I) -> __T { let mut t = -0.0; for x in i { t += x; } t } }
+    impl Sum<&__T> for __T { fn sum<I: Iterator<Item = &__T>>(i: I) -> __T { let mut t = -0.0; for x in i { t += *x; } t } }
+    impl Product<__T> for __T { fn product<I: Iterator<Item = __T>>(i: I) -> __T { let mut t = 1.0; for x in i { t *= x; } t } }
+    impl Product<&__T> for __T { fn product<I: Iterator<Item = &__T>>(i: I) -> __T { let mut t = 1.0; for x in i { t *= *x; } t } }
     //@end
 
     pub trait FromIterator<A> { fn from_iter<I: IntoIterator<Item = A>>(iter: I) -> Self; }

@@ -3,7 +3,7 @@
 
 use crate::ast::{ExprKind, FnDecl, Lit as AstLit, Name};
 use crate::body::FnCx;
-use crate::check::{check_const, check_fn};
+use crate::check::{check_against_trait, check_const, check_fn, check_impl};
 use crate::hir::*;
 use crate::luau::*;
 use crate::program::*;
@@ -165,10 +165,18 @@ impl<'a> Emitter<'a> {
                     .and_then(|()| prog.sig(id).map(|_| None)),
                 None => self.body(id).map(Some),
             };
+            let result = result.and_then(|body| check_against_trait(prog, id).map(|()| body));
             match result {
                 Ok(Some(body)) => self.note_changes(&body),
                 Ok(None) => {}
                 Err(e) => errors.push(e),
+            }
+        }
+        for id in 0..prog.impls.len() {
+            if prog.mods[prog.impls[id].module].root == root
+                && let Err(e) = check_impl(prog, id)
+            {
+                errors.push(e);
             }
         }
         for id in 0..prog.consts.len() {

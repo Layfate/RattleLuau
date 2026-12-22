@@ -68,3 +68,68 @@ error: RattleLuau doesn't know the macro `prinln!`
   |             ^^^^^^^^
   = help: did you mean `println!`?
 
+//# trait function with another type
+error: `f` differs from the trait `T`: there it takes `i32`, not `String`
+ --> names.rs:3:19
+  |
+3 | impl T for S { fn f(&self, x: String) -> bool { true } }
+  |                   ^
+
+//# trait function with another result
+error: `f` differs from the trait `T`: there it returns `Option<i32>`, not `Option<u32>`
+ --> names.rs:3:24
+  |
+3 | impl T<i32> for S { fn f(&self) -> Option<u32> { None } }
+  |                        ^
+
+//# trait function without self
+error: `f` differs from the trait `T`: there it has a `self`
+ --> names.rs:3:19
+  |
+3 | impl T for S { fn f() {} }
+  |                   ^
+
+//# trait function with fewer parameters
+error: `f` differs from the trait `T`: there it has 2 parameters, not 1
+ --> names.rs:3:19
+  |
+3 | impl T for S { fn f(&self, a: i32) {} }
+  |                   ^
+
+//# trait function with a new bound
+error: `f` differs from the trait `T`: this one has a bound that the trait's doesn't have
+ --> names.rs:3:19
+  |
+3 | impl T for S { fn f<A: Copy>(&self, a: A) {} }
+  |                   ^
+
+//# trait function that changes itself
+error: `f` differs from the trait `T`: there it takes `&S`, not `&mut S`
+ --> names.rs:3:19
+  |
+3 | impl T for S { fn f(&mut self) {} }
+  |                   ^
+
+//# supertrait
+error: `Ord` needs `S` to implement `PartialOrd<S>`
+ --> names.rs:4:1
+  |
+4 | impl Ord for S { fn cmp(&self, o: &S) -> Ordering { Ordering::Equal } }
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: add `impl PartialOrd<S> for S`, or derive it
+
+//# associated type's bound
+error: `T` needs `String` to implement `Copy`
+ --> names.rs:3:1
+  |
+3 | impl T for S { type A = String; }
+  | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  = help: add `impl Copy for String`, or derive it
+
+//# trait constant
+error: this impl of `T` lacks `const N`
+ --> names.rs:3:1
+  |
+3 | impl T for S {}
+  | ^^^^^^^^^^^^^^^
+
