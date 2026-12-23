@@ -25,6 +25,26 @@ In PowerShell, set it first: `$env:LUAU = "C:\path\to\luau.exe"`.
 
 Add a test for every change: a program in `tests/run` for something that should work, a case in `tests/fail` for something that should be refused, and a game in `tests/roblox` for something that needs Roblox.
 
+## How it is tested
+
+- **Against rustc.** `rustc` and RattleLuau both compile each program in `tests/run`. Both have to print the same text and panic with the same message, and `luau-analyze` has to find nothing wrong with the Luau.
+- **Refusals.** `tests/fail` holds code that mustn't compile, with the exact message.
+- **Against Roblox's API.** A stand-in for Roblox fails on any member or type that isn't in the API dump. The tests call every generated function in it, and play whole games.
+- **The documents.** Their examples are compiled, and the Luau and the errors that they show are compared with the compiler's.
+
+## Project layout
+
+| Path | What |
+|---|---|
+| `src/` | The compiler: `lexer.rs`, `parser.rs`, `program.rs` (names), `check.rs` and `solve.rs` (types), `emit.rs` and `body.rs` (Luau), `project.rs` (the commands) |
+| `lib/std.rs` | Rust's standard library, as far as it is supported |
+| `lib/roblox.rs`, `lib/roblox_api.rs` | Roblox's API: the part written by hand, and the part generated from the dump |
+| `lib/rt.luau` | The helpers that scripts take what they need from |
+| `lib/new/` | The game that `rattleluau new` starts with |
+| `examples/crystal-mine/` | A larger game |
+| `tests/` | The programs, refusals and games described above |
+| `tools/` | The generators for Roblox's API |
+
 ## Rules for the compiler
 
 - **The same answer as Rust, or an error.** If Luau can't do something faithfully, refuse it when it compiles, or stop the script with a message. Never let it give a different answer.
