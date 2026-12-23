@@ -7,7 +7,7 @@
 <p align="center">
   <a href="https://github.com/Layfate/RattleLuau/actions/workflows/ci.yml"><img src="https://github.com/Layfate/RattleLuau/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="https://rustup.rs"><img src="https://img.shields.io/badge/rust-1.88%2B-orange" alt="Rust 1.88 or newer"></a>
-  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue" alt="License: MIT OR Apache-2.0"></a>
+  <a href="#license"><img src="https://img.shields.io/badge/license-MIT%20%7C%20Apache--2.0-blue" alt="License: MIT and Apache 2.0"></a>
 </p>
 
 RattleLuau compiles the Rust dialect of [Rattle](https://github.com/anthropics/rattle) to Luau that you can read and debug in Studio.
@@ -116,6 +116,6 @@ Connect with Rojo's plugin in Studio and press Play.
 
 ## License
 
-Licensed under either of the [MIT License](LICENSE-MIT) or the [Apache License 2.0](LICENSE-APACHE), at your option.
+RattleLuau is open source under the [MIT License](LICENSE-MIT). It is also available under the [Apache License 2.0](LICENSE-APACHE).
 
-The scripts that RattleLuau writes from your code are yours.
+You own the Luau that it generates from your code.
